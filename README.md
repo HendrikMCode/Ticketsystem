@@ -55,7 +55,7 @@ Alle Tickets liegen in **`Daten/tickets.db`** (SQLite) im Projektordner. Die Dat
 - **Auto-Speichern:** Jede Änderung wird nach 1 Sekunde gespeichert (Anzeige oben rechts wie in Google Docs). Neue Tickets werden angelegt, sobald ein Betreff eingetragen ist. Beim Verlassen der Seite wird vorher gespeichert.
 - **Datumsfilter** in der Übersicht: Erhalten, Fällig, Erinnerung, Erledigt am, Geändert – Schnellauswahl (Heute, Diese Woche, Letzte 7 Tage …) oder eigener Zeitraum. Filter stehen in der Adresse und lassen sich als Lesezeichen speichern.
 - **Statusfilter** in der Übersicht: mehrere Status gleichzeitig wählbar (z. B. In Arbeit + Im Review).
-- Status-, Datumsfilter und Sortierung werden **gespeichert** (Tabelle „Einstellungen“) und beim nächsten Öffnen der Übersicht automatisch wieder gesetzt; „Filter löschen“ setzt sie zurück.
+- Status-, Datumsfilter und Sortierung werden **je Ansicht** (Offen, Überfällig, Erinnerungen, Alle Tickets, einzelne Status) **gespeichert** (Tabelle „Einstellungen“) und beim nächsten Öffnen dieser Ansicht automatisch wieder gesetzt; „Filter löschen“ setzt sie zurück.
 - Eigene Schritte lassen sich nachträglich bearbeiten (Text und Datum), automatisch erzeugte Status-Schritte nicht.
 - Status „Wartend“ setzt „Wartet seit“ automatisch auf jetzt.
 - „Erledigt“ setzt den Status auf *Erledigt* und füllt „Erledigt am“.

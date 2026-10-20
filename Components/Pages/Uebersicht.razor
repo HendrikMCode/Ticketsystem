@@ -186,8 +186,9 @@ else
     /// <summary>Mehrere Status, z. B. „Neu,InArbeit“.</summary>
     [SupplyParameterFromQuery(Name = "status")] public string? QStatus { get; set; }
 
-    // Die gewählten Filter werden gespeichert und beim nächsten Öffnen der Übersicht wiederhergestellt.
-    private const string FilterEinstellung = "uebersicht.filter";
+    // Die gewählten Filter werden je Ansicht (Offen, Alle Tickets, Neu …) gespeichert
+    // und beim nächsten Öffnen dieser Ansicht wiederhergestellt.
+    private static string FilterEinstellung(string ansicht) => $"uebersicht.filter.{ansicht.ToLowerInvariant()}";
     private static readonly string[] FilterSchluessel =
         ["status", .. Enum.GetValues<DatumsFeld>().Select(DatumsFilter.Schluessel), "sort"];
 
@@ -220,9 +221,10 @@ else
     protected override async Task OnParametersSetAsync()
     {
         // Ohne Filter in der Adresse (z. B. Klick auf „Offen“ in der Navigation) → zuletzt gewählte Filter übernehmen
+        filter = string.IsNullOrEmpty(FilterParam) ? "offen" : FilterParam;
         var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
         if (FilterSchluessel.All(k => string.IsNullOrEmpty(query[k]))
-            && await Service.EinstellungLesenAsync(FilterEinstellung) is { Length: > 0 } gespeichert)
+            && await Service.EinstellungLesenAsync(FilterEinstellung(filter)) is { Length: > 0 } gespeichert)
         {
             var werte = System.Web.HttpUtility.ParseQueryString(gespeichert);
             var neu = FilterSchluessel.Where(k => !string.IsNullOrEmpty(werte[k])).ToDictionary(k => k, k => (object?)werte[k]);
@@ -233,7 +235,6 @@ else
             }
         }
 
-        filter = string.IsNullOrEmpty(FilterParam) ? "offen" : FilterParam;
         AktiveStatus = (QStatus ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(s => Enum.TryParse<TicketStatus>(s, true, out var st) ? st : (TicketStatus?)null)
             .OfType<TicketStatus>().Distinct().Order().ToList();
@@ -285,7 +286,9 @@ else
 
         var text = string.Join("&", stand.Where(x => !string.IsNullOrEmpty(x.Value))
                                          .Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value!)}"));
-        await Service.EinstellungSpeichernAsync(FilterEinstellung, text);
+        // Gespeichert wird für die Ansicht, die danach angezeigt wird (z. B. Wechsel von „Offen“ zu „Alle Tickets“)
+        var ansicht = aenderungen.GetValueOrDefault("filter") as string ?? filter;
+        await Service.EinstellungSpeichernAsync(FilterEinstellung(ansicht), text);
         Nav.NavigateTo(Nav.GetUriWithQueryParameters(aenderungen));
     }
 
