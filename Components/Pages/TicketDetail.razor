@@ -5,7 +5,7 @@
 @inject IJSRuntime JS
 @implements IDisposable
 
-<PageTitle>@(ticket is null ? "Ticket" : IstNeu ? "Neues Ticket" : $"{ticket.Ticketnummer} – {ticket.Betreff}") – Tickets</PageTitle>
+<PageTitle>@(ticket is null ? "Ticket" : IstNeu ? "Neues Ticket" : $"{ticket.VolleNummer} – {ticket.Betreff}") – Tickets</PageTitle>
 
 @if (nichtGefunden)
 {
@@ -34,7 +34,7 @@ else
                     <md-icon>arrow_back</md-icon>
                 </md-icon-button>
 
-                @if (bearbeitenStamm)
+                @if (bearbeitenStamm && !ticket.IstFolgeticket)
                 {
                     <label class="tno-chip editing" title="Ticketnummer">
                         <md-icon>tag</md-icon>
@@ -43,7 +43,13 @@ else
                 }
                 else
                 {
-                    <span class="tno-chip" title="Ticketnummer"><md-icon>tag</md-icon><span class="tno-text">@ticket.Ticketnummer</span></span>
+                    <span class="tno-chip" title="@(ticket.IstFolgeticket ? "Ticketnummer des Haupttickets – bei Folgetickets nicht änderbar" : "Ticketnummer")">
+                        <md-icon>@(ticket.IstFolgeticket && bearbeitenStamm ? "lock" : "tag")</md-icon><span class="tno-text">@ticket.Ticketnummer</span>
+                    </span>
+                }
+                @if (ticket.IstFolgeticket)
+                {
+                    <span class="tno-folge" title="Folgeticket Nr. @ticket.Folgenummer zu @ticket.Ticketnummer">@ticket.Nummernzusatz</span>
                 }
                 <StatusBadge Status="ticket.Status" />
                 @if (ticket.IstUeberfaellig) { <span class="chip error"><md-icon>event_busy</md-icon>überfällig</span> }
@@ -53,6 +59,10 @@ else
 
                 @if (!IstNeu)
                 {
+                    <md-outlined-button type="button" title="Rückmeldungen in einem neuen Ticket mit derselben Nummer bearbeiten – dieses Ticket bleibt, wie es ist"
+                                        disabled="@folgeticketWirdAngelegt" @onclick="FolgeticketAnlegen">
+                        <md-icon slot="icon">call_split</md-icon>Folgeticket
+                    </md-outlined-button>
                     if (bearbeitenStamm)
                     {
                         <md-filled-tonal-button type="button" title="Titel und Stammdaten wieder schützen" @onclick="StammSperren">
@@ -106,6 +116,19 @@ else
                 <ValidationMessage For="() => ticket.Betreff" class="val" />
                 <ValidationMessage For="() => ticket.Ticketnummer" class="val" />
                 @if (fehler is not null) { <div class="val">@fehler</div> }
+                @if (zugehoerige.Count > 1)
+                {
+                    <nav class="folge-leiste" aria-label="Zugehörige Tickets">
+                        <md-icon>account_tree</md-icon>
+                        @foreach (var z in zugehoerige)
+                        {
+                            <a class="folge-link @(z.Id == ticket.Id ? "aktuell" : null)" href="tickets/@z.Id"
+                               aria-current="@(z.Id == ticket.Id ? "page" : null)" title="@z.Betreff – @z.Status.Anzeige()">
+                                <md-icon>@z.Status.Symbol()</md-icon>@(z.IstFolgeticket ? z.Nummernzusatz : $"Hauptticket {z.Ticketnummer}")
+                            </a>
+                        }
+                    </nav>
+                }
             </div>
         </div>
 
@@ -344,7 +367,11 @@ else
             @* ── Rechte Spalte ────────────────────────────────── *@
             <div class="col side">
                 <section class="pane tonal">
-                    <h2 class="pane-title"><md-icon>flag</md-icon>Status</h2>
+                    <h2 class="pane-title">
+                        <md-icon>flag</md-icon>Status
+                        <span class="spacer"></span>
+                        @(SperrKnopf(bearbeitenWarten, IstNeu ? null : () => bearbeitenWarten = !bearbeitenWarten))
+                    </h2>
                     <div class="chip-set">
                         @foreach (var s in Enum.GetValues<TicketStatus>())
                         {
@@ -359,7 +386,7 @@ else
                     <div class="fields @(ticket.Status == TicketStatus.Wartend ? null : "dimmed")">
                         <MdText Label="Wartet auf" Icon="person_search" Liste="dl-wartetauf" Placeholder="Person / Team / Kunde" @bind-Value="ticket.WartetAuf" />
                         <MdText Label="Wartegrund" Zeilen="2" Placeholder="Warum geht es nicht weiter?" @bind-Value="ticket.Wartegrund" />
-                        @if (bearbeitenZeiten)
+                        @if (bearbeitenWarten)
                         {
                             <MdDate Label="Wartet seit" @bind-Value="ticket.WartetSeit" Jetzt="() => Setzen(() => ticket.WartetSeit = Jetzt)" />
                         }
@@ -454,7 +481,8 @@ else
     private EditContext? editContext;
     private Vorschlaege? vorschlaege;
     private List<Auswahlwert> auswahlwerte = [];
-    private bool nichtGefunden, speichert, loeschenBestaetigen, composerFokus, erneutSpeichern;
+    private List<Ticket> zugehoerige = [];   // Hauptticket + Folgetickets mit derselben Nummer
+    private bool nichtGefunden, speichert, loeschenBestaetigen, composerFokus, erneutSpeichern, folgeticketWirdAngelegt;
     private string? fehler;
     private SpeicherZustand zustand = SpeicherZustand.Gespeichert;
     private DateTime? zuletztGespeichert;
@@ -470,7 +498,7 @@ else
     private Schritt? letzterStatusSchritt;     // in dieser Sitzung gespeicherter Status-Schritt (für „Wartet auf“)
 
     // Bearbeiten-Modus: geschützte Bereiche sind erst nach Klick auf „Bearbeiten“ änderbar
-    private bool bearbeitenStamm, bearbeitenZeiten, bearbeitenBeschreibung, kopiert;
+    private bool bearbeitenStamm, bearbeitenZeiten, bearbeitenWarten, bearbeitenBeschreibung, kopiert;
 
     // Tasks
     private string neuerTaskTitel = "";
@@ -499,9 +527,10 @@ else
             var t = await Service.LadenAsync(id);
             if (t is null) { nichtGefunden = true; return; }
             SetzeTicket(t);
-            bearbeitenStamm = bearbeitenZeiten = bearbeitenBeschreibung = false;   // bestehende Tickets: geschützt
+            bearbeitenStamm = bearbeitenZeiten = bearbeitenWarten = bearbeitenBeschreibung = false;   // bestehende Tickets: geschützt
             zustand = SpeicherZustand.Gespeichert;
             zuletztGespeichert = t.GeaendertAm;
+            zugehoerige = await Service.ZugehoerigeAsync(t.Ticketnummer);
         }
         else
         {
@@ -510,9 +539,10 @@ else
                 Ticketnummer = await Service.NaechsteNummerAsync(),
                 AufgabeErhalten = Jetzt,
             });
-            bearbeitenStamm = bearbeitenZeiten = bearbeitenBeschreibung = true;    // neues Ticket: alles offen
+            bearbeitenStamm = bearbeitenZeiten = bearbeitenWarten = bearbeitenBeschreibung = true;    // neues Ticket: alles offen
             zustand = SpeicherZustand.BetreffFehlt;
             zuletztGespeichert = null;
+            zugehoerige = [];
         }
         vorschlaege = await Service.VorschlaegeAsync();
         auswahlwerte = await Service.AuswahlwerteAsync();
@@ -592,7 +622,7 @@ else
     private async Task<bool> SpeichernIntern()
     {
         fehler = null;
-        if (await Service.NummerVergebenAsync(ticket!.Ticketnummer.Trim(), ticket.Id))
+        if (!ticket!.IstFolgeticket && await Service.NummerVergebenAsync(ticket.Ticketnummer.Trim(), ticket.Id))
         {
             fehler = $"Die Ticketnummer „{ticket.Ticketnummer}“ ist schon vergeben.";
             zustand = SpeicherZustand.Ungueltig;
@@ -874,6 +904,28 @@ else
         var d = DateTime.Today.AddDays(1);
         while (d.DayOfWeek != DayOfWeek.Monday) d = d.AddDays(1);
         return d.AddHours(9);
+    }
+
+    /// <summary>Speichert offene Änderungen, legt das Folgeticket an und öffnet es.</summary>
+    private async Task FolgeticketAnlegen()
+    {
+        autoSpeichernCts?.Cancel();
+        if (!await SpeichernWennNoetig()) return;   // z. B. Betreff fehlt – Fehler wird schon angezeigt
+
+        folgeticketWirdAngelegt = true;
+        try
+        {
+            var neu = await Service.FolgeticketAnlegenAsync(ticket!.Id);
+            Nav.NavigateTo($"tickets/{neu.Id}");
+        }
+        catch (Exception ex)
+        {
+            fehler = "Folgeticket konnte nicht angelegt werden: " + ex.Message;
+        }
+        finally
+        {
+            folgeticketWirdAngelegt = false;
+        }
     }
 
     private async Task Loeschen()

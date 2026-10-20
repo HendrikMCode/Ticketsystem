@@ -74,6 +74,29 @@ public static class DatenbankAktualisierung
                 logger.LogInformation("Datenbank erweitert: Tabelle „Auswahlwerte“ angelegt.");
                 auswahlFuellen = true;
             }
+
+            if (!TabelleVorhanden(verbindung, "Einstellungen"))
+            {
+                Ausfuehren(verbindung, """
+                    CREATE TABLE IF NOT EXISTS "Einstellungen" (
+                        "Schluessel" TEXT NOT NULL CONSTRAINT "PK_Einstellungen" PRIMARY KEY,
+                        "Wert" TEXT NOT NULL
+                    );
+                    """);
+                logger.LogInformation("Datenbank erweitert: Tabelle „Einstellungen“ angelegt.");
+            }
+
+            if (!SpalteVorhanden(verbindung, "Tickets", "Folgenummer"))
+            {
+                Sichern(verbindung, datenOrdner, "vor-folgetickets", logger);
+                // Ticketnummer ist nur noch zusammen mit der Folgenummer eindeutig (DEV-0001, DEV-0001_2 …)
+                Ausfuehren(verbindung, """
+                    ALTER TABLE "Tickets" ADD COLUMN "Folgenummer" INTEGER NOT NULL DEFAULT 1;
+                    DROP INDEX IF EXISTS "IX_Tickets_Ticketnummer";
+                    CREATE UNIQUE INDEX IF NOT EXISTS "IX_Tickets_Ticketnummer_Folgenummer" ON "Tickets" ("Ticketnummer", "Folgenummer");
+                    """);
+                logger.LogInformation("Datenbank erweitert: Spalte „Folgenummer“ für Folgetickets angelegt.");
+            }
         }
         finally
         {
@@ -118,6 +141,20 @@ public static class DatenbankAktualisierung
         p.ParameterName = "$name";
         p.Value = name;
         cmd.Parameters.Add(p);
+        return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+    }
+
+    private static bool SpalteVorhanden(DbConnection verbindung, string tabelle, string spalte)
+    {
+        using var cmd = verbindung.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info($tabelle) WHERE name = $spalte";
+        foreach (var (name, wert) in new[] { ("$tabelle", tabelle), ("$spalte", spalte) })
+        {
+            var p = cmd.CreateParameter();
+            p.ParameterName = name;
+            p.Value = wert;
+            cmd.Parameters.Add(p);
+        }
         return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
     }
 

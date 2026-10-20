@@ -45,8 +45,19 @@ public class TicketService(IDbContextFactory<TicketDbContext> factory) : ITicket
         {
             var vorhanden = await db.Tickets.FirstOrDefaultAsync(t => t.Id == ticket.Id)
                 ?? throw new InvalidOperationException("Ticket wurde inzwischen gelöscht.");
+            var alteNummer = vorhanden.Ticketnummer;
+
+            // Folgetickets behalten immer die Nummer ihres Haupttickets.
+            if (vorhanden.IstFolgeticket) ticket.Ticketnummer = alteNummer;
+            ticket.Folgenummer = vorhanden.Folgenummer;
+
             // Nur die Ticketfelder übernehmen – Schritte und Tasks werden separat gespeichert.
             db.Entry(vorhanden).CurrentValues.SetValues(ticket);
+
+            // Nummer des Haupttickets geändert → Folgetickets ziehen mit
+            if (!vorhanden.IstFolgeticket && alteNummer != ticket.Ticketnummer)
+                await db.Tickets.Where(t => t.Ticketnummer == alteNummer && t.Folgenummer > 1)
+                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.Ticketnummer, ticket.Ticketnummer));
         }
 
         await db.SaveChangesAsync();
@@ -67,7 +78,46 @@ public class TicketService(IDbContextFactory<TicketDbContext> factory) : ITicket
     public async Task<bool> NummerVergebenAsync(string nummer, int ausserId)
     {
         await using var db = await factory.CreateDbContextAsync();
-        return await db.Tickets.AnyAsync(t => t.Ticketnummer == nummer && t.Id != ausserId);
+        // Folgetickets teilen sich die Nummer mit ihrem Hauptticket – vergeben ist sie nur durch ein anderes Hauptticket.
+        return await db.Tickets.AnyAsync(t => t.Ticketnummer == nummer && t.Folgenummer == 1 && t.Id != ausserId);
+    }
+
+    public async Task<Ticket> FolgeticketAnlegenAsync(int ticketId)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var quelle = await db.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Id == ticketId)
+            ?? throw new InvalidOperationException("Ticket wurde inzwischen gelöscht.");
+        var folgenummer = await db.Tickets.Where(t => t.Ticketnummer == quelle.Ticketnummer).MaxAsync(t => t.Folgenummer) + 1;
+        var jetzt = new DateTime(DateTime.Now.Ticks / TimeSpan.TicksPerMinute * TimeSpan.TicksPerMinute);
+
+        var neu = new Ticket
+        {
+            Ticketnummer = quelle.Ticketnummer,
+            Folgenummer = folgenummer,
+            Betreff = quelle.Betreff,
+            Ansprechpartner = quelle.Ansprechpartner,
+            Mandant = quelle.Mandant,
+            Umfeld = quelle.Umfeld,
+            FeatureBranch = quelle.FeatureBranch,
+            AufgabeErhalten = jetzt,
+            ErstelltAm = DateTime.Now,
+            GeaendertAm = DateTime.Now,
+        };
+        neu.Schritte.Add(new Schritt { Datum = DateTime.Now, Text = $"Folgeticket zu {quelle.VolleNummer} angelegt." });
+        db.Tickets.Add(neu);
+        db.Schritte.Add(new Schritt { TicketId = quelle.Id, Datum = DateTime.Now, Text = $"Folgeticket {neu.VolleNummer} angelegt." });
+        await db.SaveChangesAsync();
+        Geaendert?.Invoke();
+        return neu;
+    }
+
+    public async Task<List<Ticket>> ZugehoerigeAsync(string ticketnummer)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Tickets.AsNoTracking()
+            .Where(t => t.Ticketnummer == ticketnummer)
+            .OrderBy(t => t.Folgenummer)
+            .ToListAsync();
     }
 
     public async Task<string> NaechsteNummerAsync()
@@ -157,6 +207,26 @@ public class TicketService(IDbContextFactory<TicketDbContext> factory) : ITicket
             var a = werte.FirstOrDefault(x => x.Id == ids[i]);
             if (a is not null) a.Reihenfolge = i + 1;
         }
+        await db.SaveChangesAsync();
+    }
+
+    // ── Einstellungen ──────────────────────────────────────────
+    public async Task<string?> EinstellungLesenAsync(string schluessel)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        return await db.Einstellungen.AsNoTracking().Where(e => e.Schluessel == schluessel).Select(e => e.Wert).FirstOrDefaultAsync();
+    }
+
+    public async Task EinstellungSpeichernAsync(string schluessel, string? wert)
+    {
+        await using var db = await factory.CreateDbContextAsync();
+        var e = await db.Einstellungen.FirstOrDefaultAsync(x => x.Schluessel == schluessel);
+        if (string.IsNullOrEmpty(wert))
+        {
+            if (e is not null) db.Einstellungen.Remove(e);
+        }
+        else if (e is null) db.Einstellungen.Add(new Einstellung { Schluessel = schluessel, Wert = wert });
+        else e.Wert = wert;
         await db.SaveChangesAsync();
     }
 

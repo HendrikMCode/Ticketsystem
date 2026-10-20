@@ -268,7 +268,7 @@ else
                     {
                         <li>
                             <a href="tickets/@t.Id">
-                                <span class="tno">@t.Ticketnummer</span>
+                                <span class="tno">@t.Ticketnummer<span class="tno-zusatz">@t.Nummernzusatz</span></span>
                                 <span class="wait-title">@t.Betreff</span>
                                 <span class="wait-who">@(string.IsNullOrWhiteSpace(t.WartetAuf) ? "–" : t.WartetAuf)</span>
                                 <span class="wait-days">@(t.WartetSeit is { } ws ? Tage((DateTime.Now - ws).TotalDays) : "–")</span>

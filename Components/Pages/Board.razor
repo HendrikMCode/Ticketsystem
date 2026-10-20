@@ -56,7 +56,7 @@ else
                            @ondragstart="() => gezogen = t" @ondragend="ZiehenBeendet">
                             <md-ripple></md-ripple>
                             <div class="card-top">
-                                <span class="tno">@t.Ticketnummer</span>
+                                <span class="tno">@t.Ticketnummer<span class="tno-zusatz">@t.Nummernzusatz</span></span>
                                 <span class="spacer"></span>
                                 @if (t.ErinnerungFaellig) { <md-icon class="card-flag warn" title="Erinnerung fällig">notifications_active</md-icon> }
                                 @if (t.IstUeberfaellig) { <md-icon class="card-flag error" title="Überfällig">event_busy</md-icon> }

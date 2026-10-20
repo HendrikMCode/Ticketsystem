@@ -15,15 +15,16 @@
     </md-filled-tonal-button>
 </div>
 
-<div class="filter-bar" role="toolbar" aria-label="Nach Datum filtern">
+<div class="filter-bar" role="toolbar" aria-label="Filtern">
+    <StatusFilterChip Auswahl="AktiveStatus" AuswahlChanged="StatusFilterSetzen" />
     @foreach (var feld in Enum.GetValues<DatumsFeld>())
     {
         var f = feld;
         <DatumsFilterChip Feld="f" Filter="FilterFuer(f)" FilterChanged="neu => DatumsFilterSetzen(f, neu)" />
     }
-    @if (AktiveDatumsfilter.Count > 0)
+    @if (FilterAktiv)
     {
-        <md-text-button @onclick="DatumsfilterEntfernen">Filter löschen</md-text-button>
+        <md-text-button @onclick="FilterEntfernen">Filter löschen</md-text-button>
     }
 
     @* ── Sortieren ── *@
@@ -91,10 +92,10 @@ else
             else
             {
                 <h2>Keine Tickets gefunden</h2>
-                <p>Kein Ticket passt zu dieser Ansicht, der Suche oder den Datumsfiltern.</p>
-                @if (AktiveDatumsfilter.Count > 0)
+                <p>Kein Ticket passt zu dieser Ansicht, der Suche oder den Filtern.</p>
+                @if (FilterAktiv)
                 {
-                    <md-outlined-button @onclick="DatumsfilterEntfernen">Datumsfilter löschen</md-outlined-button>
+                    <md-outlined-button @onclick="FilterEntfernen">Filter löschen</md-outlined-button>
                 }
                 else
                 {
@@ -115,7 +116,7 @@ else
 
                     <div class="row-main">
                         <div class="row-line1">
-                            <span class="tno">@t.Ticketnummer</span>
+                            <span class="tno">@t.Ticketnummer<span class="tno-zusatz">@t.Nummernzusatz</span></span>
                             <span class="subject">@t.Betreff</span>
                             @if (t.ErinnerungFaellig)
                             {
@@ -182,8 +183,17 @@ else
     [SupplyParameterFromQuery(Name = "geaendert")] public string? QGeaendert { get; set; }
     /// <summary>Sortierung, z. B. „faellig“ (Standardrichtung des Feldes) oder „erhalten-auf“ / „erhalten-ab“.</summary>
     [SupplyParameterFromQuery(Name = "sort")] public string? QSort { get; set; }
+    /// <summary>Mehrere Status, z. B. „Neu,InArbeit“.</summary>
+    [SupplyParameterFromQuery(Name = "status")] public string? QStatus { get; set; }
+
+    // Die gewählten Filter werden gespeichert und beim nächsten Öffnen der Übersicht wiederhergestellt.
+    private const string FilterEinstellung = "uebersicht.filter";
+    private static readonly string[] FilterSchluessel =
+        ["status", .. Enum.GetValues<DatumsFeld>().Select(DatumsFilter.Schluessel), "sort"];
 
     private List<DatumsFilter> AktiveDatumsfilter = new();
+    private List<TicketStatus> AktiveStatus = new();
+    private bool FilterAktiv => AktiveDatumsfilter.Count > 0 || AktiveStatus.Count > 0;
 
     // ── Sortierung nach Datum (null = Standard: Wichtiges zuerst) ──
     private DatumsFeld? SortFeld;
@@ -207,9 +217,26 @@ else
         tickets = await Service.AlleAsync();
     }
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
+        // Ohne Filter in der Adresse (z. B. Klick auf „Offen“ in der Navigation) → zuletzt gewählte Filter übernehmen
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        if (FilterSchluessel.All(k => string.IsNullOrEmpty(query[k]))
+            && await Service.EinstellungLesenAsync(FilterEinstellung) is { Length: > 0 } gespeichert)
+        {
+            var werte = System.Web.HttpUtility.ParseQueryString(gespeichert);
+            var neu = FilterSchluessel.Where(k => !string.IsNullOrEmpty(werte[k])).ToDictionary(k => k, k => (object?)werte[k]);
+            if (neu.Count > 0)
+            {
+                Nav.NavigateTo(Nav.GetUriWithQueryParameters(neu), replace: true);
+                return;
+            }
+        }
+
         filter = string.IsNullOrEmpty(FilterParam) ? "offen" : FilterParam;
+        AktiveStatus = (QStatus ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => Enum.TryParse<TicketStatus>(s, true, out var st) ? st : (TicketStatus?)null)
+            .OfType<TicketStatus>().Distinct().Order().ToList();
         AktiveDatumsfilter = new[]
         {
             DatumsFilter.Lesen(DatumsFeld.Erhalten, QErhalten),
@@ -233,7 +260,7 @@ else
         }
     }
 
-    private void SortSetzen(DatumsFeld? feld, bool? aufsteigend = null)
+    private async Task SortSetzen(DatumsFeld? feld, bool? aufsteigend = null)
     {
         sortMenuOffen = false;
         string? wert = null;
@@ -242,7 +269,32 @@ else
             var auf = aufsteigend ?? StandardAufsteigend(f);
             wert = DatumsFilter.Schluessel(f) + (auf == StandardAufsteigend(f) ? "" : auf ? "-auf" : "-ab");
         }
-        Nav.NavigateTo(Nav.GetUriWithQueryParameter("sort", wert));
+        await FilterAnwenden(new() { ["sort"] = wert });
+    }
+
+    /// <summary>Übernimmt geänderte Filter in die Adresse und speichert den neuen Stand für das nächste Mal.</summary>
+    private async Task FilterAnwenden(Dictionary<string, object?> aenderungen)
+    {
+        var stand = new Dictionary<string, string?>
+        {
+            ["status"] = QStatus,
+            ["sort"] = QSort,
+        };
+        foreach (var f in Enum.GetValues<DatumsFeld>()) stand[DatumsFilter.Schluessel(f)] = FilterFuer(f)?.AlsText();
+        foreach (var (k, v) in aenderungen) if (stand.ContainsKey(k)) stand[k] = v as string;
+
+        var text = string.Join("&", stand.Where(x => !string.IsNullOrEmpty(x.Value))
+                                         .Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value!)}"));
+        await Service.EinstellungSpeichernAsync(FilterEinstellung, text);
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(aenderungen));
+    }
+
+    private Task StatusFilterSetzen(IReadOnlyList<TicketStatus> neu)
+    {
+        var werte = new Dictionary<string, object?> { ["status"] = neu.Count == 0 ? null : string.Join(",", neu) };
+        // „Erledigt“ ist in der Ansicht „Offen“ nie dabei → auf „Alle Tickets“ wechseln
+        if (neu.Contains(TicketStatus.Erledigt) && filter == "offen") werte["filter"] = "alle";
+        return FilterAnwenden(werte);
     }
 
     private RenderFragment SortEintrag(DatumsFeld? feld, string icon, string text, string? hinweis) => __builder =>
@@ -269,19 +321,21 @@ else
         </button>
     };
 
-    private void DatumsFilterSetzen(DatumsFeld feld, DatumsFilter? neu)
+    private Task DatumsFilterSetzen(DatumsFeld feld, DatumsFilter? neu)
     {
         var werte = new Dictionary<string, object?> { [DatumsFilter.Schluessel(feld)] = neu?.AlsText() };
         // „Erledigt am“ ergibt in der Ansicht „Offen“ nie Treffer → auf „Alle Tickets“ wechseln
         if (feld == DatumsFeld.Erledigt && neu is not null && neu.Preset != DatumsPreset.KeinDatum && filter == "offen")
             werte["filter"] = "alle";
-        Nav.NavigateTo(Nav.GetUriWithQueryParameters(werte));
+        return FilterAnwenden(werte);
     }
 
-    private void DatumsfilterEntfernen()
+    /// <summary>Entfernt Status- und Datumsfilter (die Sortierung bleibt).</summary>
+    private Task FilterEntfernen()
     {
         var werte = Enum.GetValues<DatumsFeld>().ToDictionary(f => DatumsFilter.Schluessel(f), f => (object?)null);
-        Nav.NavigateTo(Nav.GetUriWithQueryParameters(werte));
+        werte["status"] = null;
+        return FilterAnwenden(werte);
     }
 
     private string Titel() => filter switch
@@ -300,6 +354,7 @@ else
         var n = Gefiltert().Count();
         var text = n == 1 ? "1 Ticket" : $"{n} Tickets";
         if (!string.IsNullOrWhiteSpace(Suche)) text += $" für „{Suche.Trim()}“";
+        if (AktiveStatus.Count > 0) text += " · nach Status gefiltert";
         if (AktiveDatumsfilter.Count > 0) text += " · nach Datum gefiltert";
         return text;
     }
@@ -317,6 +372,8 @@ else
             _ when Enum.TryParse<TicketStatus>(filter, out var s) => q.Where(t => t.Status == s),
             _ => q,
         };
+
+        if (AktiveStatus.Count > 0) q = q.Where(t => AktiveStatus.Contains(t.Status));
 
         foreach (var df in AktiveDatumsfilter)
         {

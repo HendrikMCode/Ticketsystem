@@ -11,6 +11,9 @@ public class Ticket
     [MaxLength(50)]
     public string Ticketnummer { get; set; } = "";
 
+    /// <summary>1 = Hauptticket, 2, 3 … = Folgetickets mit derselben Ticketnummer (angezeigt als „Folgeticket: 2“).</summary>
+    public int Folgenummer { get; set; } = 1;
+
     [Required(ErrorMessage = "Betreff ist erforderlich.")]
     [MaxLength(300)]
     public string Betreff { get; set; } = "";
@@ -58,6 +61,10 @@ public class Ticket
     public DateTime GeaendertAm { get; set; } = DateTime.Now;
 
     // ── Abgeleitete Werte (nicht in der DB) ─────────────────
+    public bool IstFolgeticket => Folgenummer > 1;
+    public string Nummernzusatz => IstFolgeticket ? $"Folgeticket: {Folgenummer}" : "";
+    public string VolleNummer => IstFolgeticket ? $"{Ticketnummer} ({Nummernzusatz})" : Ticketnummer;
+
     public bool IstUeberfaellig => !Erledigt && Faellig is { } f && f < DateTime.Now;
     public bool ErinnerungFaellig => !Erledigt && Erinnerung is { } e && e <= DateTime.Now;
 

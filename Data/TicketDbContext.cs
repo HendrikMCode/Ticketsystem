@@ -10,12 +10,16 @@ public class TicketDbContext(DbContextOptions<TicketDbContext> options) : DbCont
     public DbSet<Aufgabe> Aufgaben => Set<Aufgabe>();
     public DbSet<Bild> Bilder => Set<Bild>();
     public DbSet<Auswahlwert> Auswahlwerte => Set<Auswahlwert>();
+    public DbSet<Einstellung> Einstellungen => Set<Einstellung>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<Ticket>(e =>
         {
-            e.HasIndex(t => t.Ticketnummer).IsUnique();
+            e.HasIndex(t => new { t.Ticketnummer, t.Folgenummer }).IsUnique();
+            e.Ignore(t => t.IstFolgeticket);
+            e.Ignore(t => t.Nummernzusatz);
+            e.Ignore(t => t.VolleNummer);
             e.HasIndex(t => t.Status);
             e.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
             e.Ignore(t => t.IstUeberfaellig);
@@ -53,5 +57,7 @@ public class TicketDbContext(DbContextOptions<TicketDbContext> options) : DbCont
             e.Property(a => a.Feld).HasConversion<string>().HasMaxLength(20);
             e.HasIndex(a => a.Feld);
         });
+
+        b.Entity<Einstellung>(e => e.ToTable("Einstellungen"));
     }
 }

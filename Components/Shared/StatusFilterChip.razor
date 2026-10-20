@@ -1,0 +1,71 @@
+@* Filter-Chip mit Mehrfachauswahl: zeigt nur Tickets mit einem der gewählten Status. *@
+
+<div class="date-filter">
+    <button type="button" class="filter-chip date @(Auswahl.Count > 0 ? "selected" : null)"
+            aria-haspopup="menu" aria-expanded="@(offen ? "true" : "false")" @onclick="() => offen = !offen">
+        <md-ripple></md-ripple>
+        <md-focus-ring></md-focus-ring>
+        <md-icon>@(Auswahl.Count > 0 ? "check" : "label")</md-icon>
+        <span>@Beschriftung()</span>
+        @if (Auswahl.Count > 0)
+        {
+            <span class="chip-clear" role="button" title="Filter entfernen" @onclick="() => Setzen([])" @onclick:stopPropagation="true">
+                <md-icon>close</md-icon>
+            </span>
+        }
+        else
+        {
+            <md-icon class="chip-trailing">arrow_drop_down</md-icon>
+        }
+    </button>
+
+    @if (offen)
+    {
+        <div class="menu-scrim" @onclick="() => offen = false"></div>
+        <div class="menu status-menu" role="menu" aria-label="Status" @onkeydown='e => { if (e.Key == "Escape") offen = false; }'>
+            <div class="menu-title"><md-icon>label</md-icon>Status (mehrere möglich)</div>
+            @foreach (var s in Enum.GetValues<TicketStatus>())
+            {
+                var st = s;
+                var an = Auswahl.Contains(st);
+                <button type="button" role="menuitemcheckbox" aria-checked="@(an ? "true" : "false")"
+                        class="menu-item @st.Css() @(an ? "selected" : null)" @onclick="() => Umschalten(st)">
+                    <md-ripple></md-ripple>
+                    <md-icon>@(an ? "check_box" : "check_box_outline_blank")</md-icon>
+                    <span>@st.Anzeige()</span>
+                    <md-icon class="status-symbol">@st.Symbol()</md-icon>
+                </button>
+            }
+            <md-divider></md-divider>
+            <div class="menu-actions status-actions">
+                <md-text-button @onclick="() => Setzen(Enum.GetValues<TicketStatus>().Where(x => x != TicketStatus.Erledigt).ToList())">Alle offenen</md-text-button>
+                <span class="spacer"></span>
+                @if (Auswahl.Count > 0)
+                {
+                    <md-text-button @onclick="() => Setzen([])">Entfernen</md-text-button>
+                }
+                <md-filled-tonal-button @onclick="() => offen = false">Fertig</md-filled-tonal-button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<TicketStatus> Auswahl { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<TicketStatus>> AuswahlChanged { get; set; }
+
+    private bool offen;
+
+    private string Beschriftung() => Auswahl.Count switch
+    {
+        0 => "Status",
+        <= 2 => "Status: " + string.Join(", ", Auswahl.Select(s => s.Anzeige())),
+        _ => $"Status: {Auswahl.Count} gewählt",
+    };
+
+    private Task Umschalten(TicketStatus s) =>
+        Setzen(Auswahl.Contains(s) ? Auswahl.Where(x => x != s).ToList() : Auswahl.Append(s).ToList());
+
+    private Task Setzen(IReadOnlyList<TicketStatus> neu) =>
+        AuswahlChanged.InvokeAsync(neu.Distinct().Order().ToList());
+}

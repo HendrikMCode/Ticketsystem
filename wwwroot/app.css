@@ -547,6 +547,10 @@ md-linear-progress.loading { width: 100%; margin-top: 16px; }
 .range-fields { display: grid; gap: 12px; }
 .range-fields md-outlined-field { --md-outlined-field-top-space: 12px; --md-outlined-field-bottom-space: 12px; }
 .menu-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; }
+/* Status-Filter (Mehrfachauswahl) */
+.status-menu .menu-item .status-symbol { color: var(--st); }
+.status-menu .menu-item.selected md-icon:first-of-type { color: var(--md-sys-color-primary); }
+.status-actions { align-items: center; padding: 4px 12px 8px; }
 
 /* ═══ Detailseite ═══════════════════════════════════════════════════ */
 /* Kopf mit Werkzeugleiste, Nummer und Betreff bleibt beim Scrollen oben angeheftet */
@@ -578,6 +582,59 @@ md-linear-progress.loading { width: 100%; margin-top: 16px; }
     --md-icon-size: 18px;
 }
 .tno-chip:focus-within { border-color: var(--md-sys-color-primary); }
+/* Folgeticket: Zusatz „Folgeticket: 2“ steht außerhalb des Nummernfelds */
+.tno-folge {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.tno-zusatz:not(:empty) {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    font-family: var(--md-ref-typeface-plain);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+/* Leiste mit Hauptticket und Folgetickets */
+.folge-leiste {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: var(--md-sys-color-on-surface-variant);
+    --md-icon-size: 18px;
+}
+.folge-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px 0 6px;
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: 8px;
+    color: var(--md-sys-color-on-surface);
+    font-size: 12.5px;
+    text-decoration: none;
+    --md-icon-size: 16px;
+}
+.folge-link:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); }
+.folge-link.aktuell {
+    border-color: transparent;
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    font-weight: 600;
+}
 .tno-input {
     width: 10ch;
     border: 0;

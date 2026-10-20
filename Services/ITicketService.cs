@@ -13,6 +13,11 @@ public interface ITicketService
     Task LoeschenAsync(int id);
     Task<bool> NummerVergebenAsync(string nummer, int ausserId);
     Task<string> NaechsteNummerAsync();
+
+    /// <summary>Legt ein Folgeticket mit derselben Ticketnummer an (z. B. DEV-0001_2) und vermerkt es in beiden Tickets.</summary>
+    Task<Ticket> FolgeticketAnlegenAsync(int ticketId);
+    /// <summary>Hauptticket und alle Folgetickets mit dieser Nummer, sortiert nach Folgenummer.</summary>
+    Task<List<Ticket>> ZugehoerigeAsync(string ticketnummer);
     Task<Vorschlaege> VorschlaegeAsync();
 
     Task<Schritt> SchrittHinzufuegenAsync(int ticketId, DateTime datum, string text);
@@ -39,6 +44,10 @@ public interface ITicketService
     Task<int> AuswahlwertUmbenennenAsync(int id, string neu);
     Task AuswahlwertLoeschenAsync(int id);
     Task AuswahlwerteSortierenAsync(AuswahlFeld feld, IReadOnlyList<int> ids);
+
+    // Gespeicherte Einstellungen (z. B. zuletzt gewählte Filter). null/leer löscht den Eintrag.
+    Task<string?> EinstellungLesenAsync(string schluessel);
+    Task EinstellungSpeichernAsync(string schluessel, string? wert);
 
     /// <summary>Wird ausgelöst, wenn sich Tickets ändern (z. B. für den Erinnerungs-Zähler in der Navigation).</summary>
     event Action? Geaendert;
