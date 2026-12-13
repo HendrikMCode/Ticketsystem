@@ -1,0 +1,167 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject ModulRegistry Registry
+@inject IConfiguration Konfig
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<div class="app @(aktiv is null ? "ohne-menue" : eingeklappt ? "ohne-menue" : null)">
+    @* ── Modulleiste ──────────────────────────────────────────── *@
+    <nav class="modulleiste" aria-label="Module">
+        <a class="logo" href="" title="@AppName">@AppName[..1]</a>
+        @ModulEintrag("", "home", "Start", pfad == "")
+        @foreach (var m in Registry.Module)
+        {
+            @ModulEintrag(m.Basisroute.TrimStart('/'), m.Symbol, m.Name, m == aktiv)
+        }
+        <span class="spacer"></span>
+        @ModulEintrag("einstellungen", "settings", "Einstellungen", pfad == "einstellungen")
+    </nav>
+
+    @* ── Menü des aktiven Moduls ──────────────────────────────── *@
+    @if (aktiv is not null && !eingeklappt)
+    {
+        <nav class="drawer" aria-label="Navigation" @key="aktiv.Id">
+            <div class="drawer-kopf">
+                <small>@AppName</small>
+                <strong>@aktiv.Name</strong>
+            </div>
+            @if (aktiv.Menue is { } menue)
+            {
+                <DynamicComponent Type="menue" />
+            }
+            @if (aktiv.Navigation.Count > 0)
+            {
+                <div class="nav-list">
+                    @foreach (var n in aktiv.Navigation)
+                    {
+                        var ziel = n.Route.TrimStart('/');
+                        var an = n.NurExakt || ziel.Contains('?') ? pfadMitQuery == ziel : pfad == ziel;
+                        <a class="nav-item @(an ? "active" : null)" href="@ziel" title="@n.Titel">
+                            <md-ripple></md-ripple>
+                            <md-icon data-filled="@(an ? "true" : null)">@n.Symbol</md-icon>
+                            <span class="nav-label">@n.Titel</span>
+                        </a>
+                    }
+                </div>
+            }
+            <span class="spacer"></span>
+            @foreach (var m in Registry.Module.Where(x => x != aktiv && x.SeitenleistenWidget is not null))
+            {
+                <DynamicComponent @key="m.Id" Type="m.SeitenleistenWidget!" />
+            }
+        </nav>
+    }
+
+    @* ── Kopfleiste ───────────────────────────────────────────── *@
+    <header class="topbar">
+        @if (aktiv is not null)
+        {
+            <md-icon-button class="topbar-menu" title="Menü ein-/ausblenden" @onclick="() => eingeklappt = !eingeklappt">
+                <md-icon>menu</md-icon>
+            </md-icon-button>
+        }
+        @if (aktiv?.SuchePlatzhalter is { } platzhalter)
+        {
+            <div class="searchbar @(sucheFokus ? "focused" : null)">
+                <md-icon>search</md-icon>
+                <input type="search" placeholder="@platzhalter" aria-label="@platzhalter"
+                       value="@suche" @oninput="Suchen"
+                       @onfocus="() => sucheFokus = true" @onblur="() => sucheFokus = false" />
+                @if (!string.IsNullOrEmpty(suche))
+                {
+                    <md-icon-button title="Suche löschen" @onclick="SucheLeeren"><md-icon>close</md-icon></md-icon-button>
+                }
+            </div>
+        }
+        <div class="topbar-actions">
+            @if (aktiv?.KopfleistenAktion is { } aktion)
+            {
+                <DynamicComponent Type="aktion" />
+            }
+            <md-icon-button title="@(dunkel ? "Helles Design" : "Dunkles Design")" @onclick="ThemeUmschalten">
+                <md-icon>@(dunkel ? "light_mode" : "dark_mode")</md-icon>
+            </md-icon-button>
+        </div>
+    </header>
+
+    <main class="surface">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Ein Fehler ist aufgetreten.
+    <a href="." class="reload">Neu laden</a>
+    <span class="dismiss">✕</span>
+</div>
+
+@code {
+    private string pfad = "", pfadMitQuery = "";
+    private IModul? aktiv;
+    private bool dunkel, eingeklappt, sucheFokus;
+    private string suche = "";
+
+    private string AppName => Konfig["App:Name"] is { Length: > 0 } n ? n : "Schreibtisch";
+
+    private RenderFragment ModulEintrag(string href, string symbol, string name, bool an) =>
+        @<a class="modul @(an ? "active" : null)" href="@href" title="@name">
+            <span class="kapsel"><md-icon data-filled="@(an ? "true" : null)">@symbol</md-icon></span>
+            <span class="modul-name">@name</span>
+        </a>;
+
+    protected override void OnInitialized()
+    {
+        Nav.LocationChanged += OnLocationChanged;
+        AdresseAuswerten(Nav.Uri);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            dunkel = await JS.InvokeAsync<string>("ticketsystem.theme") == "dark";
+            StateHasChanged();
+        }
+    }
+
+    private void AdresseAuswerten(string uri)
+    {
+        pfadMitQuery = Nav.ToBaseRelativePath(uri).Split('#')[0];
+        pfad = pfadMitQuery.Split('?')[0].TrimEnd('/');
+        var neu = Registry.FuerPfad(pfad);
+        if (neu != aktiv) sucheFokus = false;
+        aktiv = neu;
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(uri).Query);
+        if (!sucheFokus && (aktiv?.SucheAufSeite(pfad) ?? false)) suche = query["q"] ?? "";
+        else if (!sucheFokus) suche = "";
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        AdresseAuswerten(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    // Seiten mit Suche filtern direkt, sonst Sprung zur Übersicht des Moduls
+    private void Suchen(ChangeEventArgs e)
+    {
+        suche = e.Value?.ToString() ?? "";
+        var wert = string.IsNullOrWhiteSpace(suche) ? null : suche;
+        if (aktiv!.SucheAufSeite(pfad))
+            Nav.NavigateTo(Nav.GetUriWithQueryParameter("q", wert), replace: true);
+        else
+            Nav.NavigateTo(aktiv.SuchZiel(wert));
+    }
+
+    private void SucheLeeren()
+    {
+        suche = "";
+        if (aktiv!.SucheAufSeite(pfad)) Nav.NavigateTo(Nav.GetUriWithQueryParameter("q", (string?)null), replace: true);
+    }
+
+    private async Task ThemeUmschalten() =>
+        dunkel = await JS.InvokeAsync<string>("ticketsystem.toggleTheme") == "dark";
+
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
+}

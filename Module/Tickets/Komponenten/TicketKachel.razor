@@ -1,0 +1,54 @@
+@implements IDisposable
+@inject ITicketService Service
+@inject NavigationManager Nav
+
+<section class="kachel">
+    <h2 class="kachel-titel"><md-icon>confirmation_number</md-icon>Tickets</h2>
+    <div class="kennzahlen">
+        <a class="kennzahl" href="tickets?filter=erinnerung"><strong>@erinnerungen</strong><span>Erinnerungen fällig</span></a>
+        <a class="kennzahl" href="tickets?filter=ueberfaellig"><strong class="@(ueberfaellig > 0 ? "negativ" : null)">@ueberfaellig</strong><span>überfällig</span></a>
+        <a class="kennzahl" href="tickets"><strong>@offen</strong><span>offen</span></a>
+    </div>
+    <h3 class="kachel-unter">Heute wichtig</h3>
+    @if (wichtig.Count == 0)
+    {
+        <p class="meta">Nichts Dringendes.</p>
+    }
+    @foreach (var t in wichtig)
+    {
+        <a class="kachel-zeile" href="tickets/@t.Id">
+            <span class="tno">@t.VolleNummer</span>
+            <span class="kachel-text">@t.Betreff</span>
+            <small>@(t.IstUeberfaellig ? "überfällig" : t.ErinnerungFaellig ? "Erinnerung" : "heute fällig")</small>
+        </a>
+    }
+    <div class="kachel-knoepfe">
+        <md-filled-tonal-button @onclick='() => Nav.NavigateTo("tickets")'>Zu den Tickets</md-filled-tonal-button>
+    </div>
+</section>
+
+@code {
+    private int erinnerungen, ueberfaellig, offen;
+    private List<Ticket> wichtig = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Service.Geaendert += OnGeaendert;
+        await Laden();
+    }
+
+    private async Task Laden()
+    {
+        var alle = await Service.AlleAsync();
+        erinnerungen = alle.Count(t => t.ErinnerungFaellig);
+        ueberfaellig = alle.Count(t => t.IstUeberfaellig);
+        offen = alle.Count(t => !t.Erledigt);
+        wichtig = alle.Where(t => !t.Erledigt && (t.IstUeberfaellig || t.ErinnerungFaellig || t.Faellig?.Date == DateTime.Today))
+            .OrderByDescending(t => t.IstUeberfaellig).ThenBy(t => t.Faellig ?? DateTime.MaxValue)
+            .Take(3).ToList();
+    }
+
+    private void OnGeaendert() => _ = InvokeAsync(async () => { await Laden(); StateHasChanged(); });
+
+    public void Dispose() => Service.Geaendert -= OnGeaendert;
+}

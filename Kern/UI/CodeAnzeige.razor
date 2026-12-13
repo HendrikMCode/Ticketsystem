@@ -1,0 +1,35 @@
+@* Text in Festbreitenschrift mit Farbgebung und Kopierknopf.
+   Der Inhalt wird nur als Text ausgegeben (nie als HTML) und erst im Browser eingefärbt (code.js). *@
+
+<div class="code-block @(Umbruch ? "umbruch" : null)">
+    @if (MitKopf)
+    {
+        <div class="code-head">
+            <span>@Titel</span>
+            <button type="button" class="code-copy" data-code-kopieren title="Code kopieren">
+                <md-icon>content_copy</md-icon>Kopieren
+            </button>
+        </div>
+    }
+    @* highlight.js baut den Inhalt um, deshalb wird bei Änderungen das ganze Element neu erzeugt *@
+    <div class="code-zeilen" @key="(Text, Sprache, Zeilennummern)">
+        @if (Zeilennummern)
+        {
+            <pre class="code-nummern" aria-hidden="true">@Nummern()</pre>
+        }
+        <pre style="tab-size:@Tabbreite"><code class="@(string.IsNullOrEmpty(Sprache) ? null : "language-" + Sprache)">@Text</code></pre>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    /// <summary>Name der Sprache für highlight.js, leer = ohne Farbgebung.</summary>
+    [Parameter] public string? Sprache { get; set; }
+    [Parameter] public string? Titel { get; set; }
+    [Parameter] public bool MitKopf { get; set; } = true;
+    [Parameter] public bool Zeilennummern { get; set; }
+    [Parameter] public bool Umbruch { get; set; }
+    [Parameter] public int Tabbreite { get; set; } = 4;
+
+    private string Nummern() => string.Join("\n", Enumerable.Range(1, Text.Count(c => c == '\n') + 1));
+}

@@ -1,0 +1,24 @@
+@page "/einstellungen"
+@inject ModulRegistry Registry
+
+<PageTitle>Einstellungen</PageTitle>
+
+<div class="list-head">
+    <div>
+        <h1 class="headline">Einstellungen</h1>
+        <p class="supporting">Ein Abschnitt je Modul. Module mit vielen Einstellungen haben zusätzlich eine eigene Seite in ihrem Menü.</p>
+    </div>
+</div>
+
+@foreach (var m in Registry.Module)
+{
+    @if (m.EinstellungenAbschnitt is { } abschnitt)
+    {
+        <DynamicComponent @key="m.Id" Type="abschnitt" />
+    }
+    else if (m.Navigation.FirstOrDefault(n => n.Route.EndsWith("/einstellungen")) is { } seite)
+    {
+        <h2 class="abschnitt-titel">@m.Name</h2>
+        <p><a class="pane-link" href="@seite.Route.TrimStart('/')"><md-icon>tune</md-icon>Einstellungen von @m.Name öffnen</a></p>
+    }
+}

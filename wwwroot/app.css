@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Ticketsystem – Material Design 3 (Material Web)
+   Schreibtisch – Material Design 3 (Material Web)
    Farben, Formen und Typografie im Stil der Google-Workspace-Apps.
    Alle Material-Web-Komponenten lesen die --md-sys-* Tokens.
    ═══════════════════════════════════════════════════════════════════ */
@@ -151,43 +151,62 @@ h1:focus-visible { outline: none; }
 :not(:defined) { opacity: 0; }
 md-icon:not(:defined) { width: 24px; }
 
-/* ═══ App-Gerüst: obere Leiste + Navigation + Inhaltsfläche ═════════ */
+/* ═══ App-Gerüst: Modulleiste + Modulmenü + Kopfleiste + Inhalt ═════ */
 .app {
     display: grid;
-    grid-template-columns: 256px minmax(0, 1fr);
+    grid-template-columns: 80px 272px minmax(0, 1fr);
     grid-template-rows: 64px minmax(0, 1fr);
     height: 100vh;
     background: var(--app-bg);
 }
+.app.ohne-menue { grid-template-columns: 80px minmax(0, 1fr); }
 
-.topbar {
-    grid-column: 1 / -1;
+.modulleiste {
+    grid-row: 1 / -1;
+    grid-column: 1;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 8px 12px 8px 8px;
+    gap: 12px;
+    padding: 12px 0;
+    background: var(--md-sys-color-surface-container-high);
+    overflow-y: auto;
 }
-.topbar-menu { margin-left: 4px; }
-.product {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 220px;
-    padding-left: 4px;
-    font-family: var(--md-ref-typeface-brand);
-    font-size: 22px;
-    line-height: 28px;
-    color: var(--md-sys-color-on-surface-variant);
-    flex-shrink: 0;
-}
-.product-logo {
+.logo {
     display: grid;
     place-items: center;
     width: 40px;
     height: 40px;
-    color: var(--md-sys-color-primary);
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    font: 600 20px/1 var(--md-ref-typeface-brand);
 }
-.product-logo md-icon { --md-icon-size: 32px; font-variation-settings: "FILL" 1; }
+.modul {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 76px;
+    color: var(--md-sys-color-on-surface-variant);
+    font-size: 11px;
+    line-height: 16px;
+    text-align: center;
+}
+.kapsel { display: grid; place-items: center; width: 56px; height: 32px; border-radius: 16px; }
+.modul:hover .kapsel { background: var(--md-sys-color-surface-container-highest); }
+.modul.active { color: var(--md-sys-color-on-surface); font-weight: 700; }
+.modul.active .kapsel { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.modul-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+.drawer { grid-row: 1 / -1; grid-column: 2; }
+.drawer-kopf { display: flex; flex-direction: column; padding: 4px 16px; }
+.drawer-kopf small { color: var(--md-sys-color-on-surface-variant); text-transform: uppercase; letter-spacing: .6px; font-size: 11px; }
+.drawer-kopf strong { font: 400 22px/28px var(--md-ref-typeface-brand); }
+
+.topbar { grid-row: 1; grid-column: -2 / -1; display: flex; align-items: center; gap: 4px; padding: 8px 12px 8px 0; }
+.app > .surface { grid-row: 2; grid-column: -2 / -1; }
 
 .searchbar {
     flex: 0 1 720px;
@@ -259,8 +278,6 @@ md-fab.compose {
     --md-fab-label-text-weight: 500;
 }
 .compose-mini { display: none; }
-.app.rail .compose-full { display: none; }
-.app.rail .compose-mini { display: inline-flex; }
 .nav-list { display: flex; flex-direction: column; gap: 2px; }
 .nav-item {
     position: relative;
@@ -303,15 +320,6 @@ md-fab.compose {
     overflow-y: auto;
     position: relative;
 }
-
-/* Eingeklappt (Schiene) */
-.app.rail { grid-template-columns: 80px minmax(0, 1fr); }
-.app.rail .product { width: auto; padding-right: 16px; }
-.app.rail .drawer { padding-inline: 12px; align-items: center; }
-.app.rail md-fab.compose { margin: 0; }
-.app.rail .nav-item { width: 56px; height: 32px; justify-content: center; padding: 0; border-radius: 16px; }
-.app.rail .nav-label, .app.rail .nav-count, .app.rail .nav-heading { display: none; }
-.app.rail .nav-list { align-items: center; gap: 6px; }
 
 /* ═══ Allgemeine Bausteine ══════════════════════════════════════════ */
 .headline {
@@ -1674,22 +1682,17 @@ textarea.m3-input { resize: vertical; }
     .title-wrap { padding-left: 0; }
 }
 @media (max-width: 1000px) {
-    .app { grid-template-columns: 80px minmax(0, 1fr); }
-    .product { width: auto; padding-right: 16px; }
-    .drawer { padding-inline: 12px; align-items: center; }
-    md-fab.compose { margin: 0; }
-    .compose-full { display: none; }
-    .compose-mini { display: inline-flex; }
-    .nav-item { width: 56px; height: 32px; justify-content: center; padding: 0; border-radius: 16px; }
-    .nav-label, .nav-count, .nav-heading { display: none; }
-    .nav-list { align-items: center; gap: 6px; }
+    .app { grid-template-columns: 80px 200px minmax(0, 1fr); }
+    .app.ohne-menue { grid-template-columns: 80px minmax(0, 1fr); }
     .ticket-row { grid-template-columns: 40px minmax(0, 1fr) auto 80px; }
     .row-progress { display: none; }
 }
+/* Schmales Fenster: Modulleiste, Menü und Inhalt untereinander */
 @media (max-width: 640px) {
-    .app { grid-template-columns: minmax(0, 1fr); }
-    .drawer, .topbar-menu, .product-name { display: none; }
-    .product { padding-right: 4px; }
+    .app, .app.ohne-menue { display: flex; flex-direction: column; height: auto; min-height: 100vh; }
+    .modulleiste { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    .drawer { max-height: 45vh; }
+    .topbar { padding-inline: 8px; }
     .surface { margin: 0; border-radius: 16px 16px 0 0; padding: 4px 16px 96px; }
     .ticket-row { grid-template-columns: 40px minmax(0, 1fr) auto; padding-inline: 4px; }
     .row-status { display: none; }
@@ -1700,6 +1703,27 @@ textarea.m3-input { resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
 }
+
+/* ═══ Kern: Startseite, Kacheln, Widgets, Codeanzeige ═══════════════ */
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; margin-top: 20px; align-items: start; }
+.kachel { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 16px; background: var(--pane-bg); }
+.kachel-titel { display: flex; align-items: center; gap: 8px; font: 500 18px/24px var(--md-ref-typeface-brand); }
+.kachel-unter { font-size: 13px; font-weight: 600; color: var(--md-sys-color-on-surface-variant); }
+.kennzahlen { display: flex; flex-wrap: wrap; gap: 12px; }
+.kennzahl { flex: 1; min-width: 96px; display: flex; flex-direction: column; padding: 10px 14px; border-radius: 12px; background: var(--app-content); }
+.kennzahl strong { font: 400 26px/32px var(--md-ref-typeface-brand); font-variant-numeric: tabular-nums; }
+.kennzahl span, .kennzahl small { color: var(--md-sys-color-on-surface-variant); font-size: 12px; }
+.kachel-zeile { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.kachel-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.kachel-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.negativ { color: var(--md-sys-color-error); }
+.positiv { color: var(--st-erledigt); }
+.abschnitt-titel { font: 500 20px/28px var(--md-ref-typeface-brand); margin: 24px 0 8px; }
+.widget { display: flex; flex-direction: column; gap: 2px; margin: 8px 4px 0; padding: 12px 14px; border-radius: 12px; background: var(--pane-bg); }
+.code-zeilen { display: flex; }
+.code-block .code-zeilen pre { flex: 1; min-width: 0; }
+.code-block .code-zeilen pre.code-nummern { flex: 0 0 auto; text-align: right; opacity: .55; user-select: none; padding-right: 0; }
+.code-block.umbruch pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ═══ Blazor-Fehlerleiste ═══════════════════════════════════════════ */
 #blazor-error-ui {

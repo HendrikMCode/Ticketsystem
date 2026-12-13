@@ -1,0 +1,28 @@
+@page "/"
+@inject ModulRegistry Registry
+@inject IConfiguration Konfig
+
+<PageTitle>@(Konfig["App:Name"] ?? "Schreibtisch")</PageTitle>
+
+<div class="list-head">
+    <div>
+        <h1 class="headline">@Gruss()</h1>
+        <p class="supporting">@DateTime.Now.ToString("dddd, d. MMMM yyyy")</p>
+    </div>
+</div>
+
+<div class="kacheln">
+    @foreach (var m in Registry.Module.Where(x => x.StartKachel is not null))
+    {
+        <DynamicComponent @key="m.Id" Type="m.StartKachel!" />
+    }
+</div>
+
+@code {
+    private static string Gruss()
+    {
+        var stunde = DateTime.Now.Hour;
+        if (stunde is >= 18) return "Guten Abend";
+        return stunde is >= 11 ? "Guten Tag" : "Guten Morgen";
+    }
+}

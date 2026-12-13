@@ -1,0 +1,12 @@
+@page "/not-found"
+@layout MainLayout
+@inject NavigationManager Nav
+
+<PageTitle>Nicht gefunden – Schreibtisch</PageTitle>
+
+<div class="empty">
+    <div class="empty-icon"><md-icon>explore_off</md-icon></div>
+    <h2>Seite nicht gefunden</h2>
+    <p>Diese Adresse gibt es in der App nicht.</p>
+    <md-filled-button @onclick='() => Nav.NavigateTo("")'>Zur Startseite</md-filled-button>
+</div>

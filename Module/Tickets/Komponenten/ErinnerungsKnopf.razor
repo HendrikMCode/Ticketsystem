@@ -1,0 +1,33 @@
+@implements IDisposable
+@inject ITicketService Service
+@inject NavigationManager Nav
+
+<span class="badge-wrap">
+    <md-icon-button title="Fällige Erinnerungen" @onclick='() => Nav.NavigateTo("tickets?filter=erinnerung")'>
+        <md-icon>notifications</md-icon>
+    </md-icon-button>
+    @if (anzahl > 0) { <span class="badge">@anzahl</span> }
+</span>
+
+@code {
+    private int anzahl;
+    private Timer? timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Service.Geaendert += OnGeaendert;
+        await Laden();
+        // jede Minute prüfen, ob neue Erinnerungen fällig sind
+        timer = new Timer(_ => OnGeaendert(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    private async Task Laden() => anzahl = (await Service.AlleAsync()).Count(t => t.ErinnerungFaellig);
+
+    private void OnGeaendert() => _ = InvokeAsync(async () => { await Laden(); StateHasChanged(); });
+
+    public void Dispose()
+    {
+        Service.Geaendert -= OnGeaendert;
+        timer?.Dispose();
+    }
+}

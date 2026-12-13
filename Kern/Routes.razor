@@ -1,0 +1,16 @@
+@using Schreibtisch.Kern.Seiten
+@inject ModulRegistry Registry
+
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(NotFound)">
+    <Found Context="routeData">
+        @if (Registry.SeiteErlaubt(routeData.PageType))
+        {
+            <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        }
+        else
+        {
+            <LayoutView Layout="typeof(Layout.MainLayout)"><NotFound /></LayoutView>
+        }
+    </Found>
+</Router>
