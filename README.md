@@ -1,8 +1,16 @@
-# Ticketsystem
+# Schreibtisch
 
-Ein eigenes Ticketsystem für die Entwicklung, gebaut mit **C# / .NET 10, Blazor (Razor-Komponenten) und SQLite**.
+Eine lokale Rahmen-App für den Arbeitsalltag, gebaut mit **C# / .NET 10, Blazor (Razor-Komponenten) und SQLite**.
 Die Oberfläche nutzt **Material Design 3** über [Material Web](https://material-web.dev) (`@material/web` 2.5.0), dazu die Schrift Google Sans Flex und Material Symbols von Google Fonts.
 Es läuft komplett lokal auf deinem Rechner, ohne Server und ohne Datenbank-Installation.
+
+| Modul | Adresse | Datei | Inhalt |
+|---|---|---|---|
+| Tickets | `/tickets` | `Daten/tickets.db` | Ticketsystem für die Entwicklung |
+| Arbeitszeit | `/arbeitszeit` | `Daten/arbeitszeit.db` | Kommen/Gehen, Abwesenheiten, Auswertung, Überstundenkonto |
+| Snippets | `/snippets` | `Daten/snippets.db` | Code- und Textbausteine zum Kopieren |
+
+Die Startseite (`/`) zeigt je Modul eine Kachel. Alte Ticket-Adressen (`/board`, `/ticket/5` …) leiten auf die neuen um.
 
 ## Starten
 
@@ -15,14 +23,14 @@ Beim allerersten Start lädt .NET einmalig die benötigten Pakete aus dem Intern
 Die Material-Komponenten, Schriften und Symbole lädt der Browser von jsDelivr und Google Fonts. Dafür braucht er Internet, sonst fehlen Buttons und Icons.
 Zum Beenden das Konsolenfenster schließen.
 
-Alternativ kannst du `Ticketsystem.csproj` in **Visual Studio** oder **Rider** öffnen und mit F5 starten.
+Alternativ kannst du `Schreibtisch.csproj` in **Visual Studio** oder **Rider** öffnen und mit F5 starten.
 
 ## Daten
 
-Alle Tickets liegen in **`Daten/tickets.db`** (SQLite) im Projektordner. Die Datei wird beim ersten Start automatisch angelegt.
-**Backup** = diese eine Datei kopieren. Anschauen kannst du sie z. B. mit dem [DB Browser for SQLite](https://sqlitebrowser.org/).
+Jedes Modul hat seine eigene SQLite-Datei im Ordner **`Daten/`**. Die Dateien werden beim ersten Start automatisch angelegt.
+**Backup** = den Ordner `Daten/` bei beendeter App kopieren. Anschauen kannst du die Dateien z. B. mit dem [DB Browser for SQLite](https://sqlitebrowser.org/).
 
-## Funktionen
+## Tickets
 
 | Bereich | Felder |
 |---|---|
@@ -64,34 +72,61 @@ Alle Tickets liegen in **`Daten/tickets.db`** (SQLite) im Projektordner. Die Dat
 - Hell- und Dunkelmodus (Mond/Sonne oben rechts).
 - Suche oben in der Leiste: durchsucht alle Felder und Schritte.
 
+## Arbeitszeit
+
+- **Stempeln:** Kommen, Pause, Gehen und Ortwechsel (Büro/Homeoffice) auf der Heute-Seite oder in der Startkachel; Einträge lassen sich nachtragen und ändern.
+- **Woche und Auswertung:** Zeitbalken, Saldo, Büro-/Homeoffice-Quote, Stunden je Woche, CSV-Export.
+- **Abwesenheiten:** Urlaub, Krank, Feiertage je Bundesland, eigene freie Tage, Resturlaub.
+- **Überstundenkonto:** Startsaldo plus Zeiten plus Korrekturen.
+- **Einstellungen:** Soll (mit „Gültig ab“), Orte, Abwesenheitsarten, Pausenabzug, Hinweise, Urlaubsanspruch. Beim ersten Mal **Bundesland, Startdatum, Startsaldo und Urlaubsanspruch** eintragen.
+
+Die Hinweise zu Pausen und Ruhezeit sind Richtwerte, keine Rechtsberatung.
+
+## Snippets
+
+- Suche über Titel, Beschreibung, Tags und Inhalt; Filter nach Sammlung, Sprache, Tag und Favorit (stehen in der Adresse).
+- Ein Klick kopiert. Mit dem Haken „Mit Platzhaltern“ werden `{{Name}}` bzw. `{{Name:Vorgabe}}` vorher abgefragt.
+- Editor mit Auto-Speichern, Vorschau mit Farbgebung.
+- Export und Import als JSON; vor jedem Import wird die Datenbank gesichert.
+- Snippets liegen im Klartext: keine Passwörter oder Tokens ablegen.
+
 ## Projektstruktur
 
 ```
-Models/        Ticket, Schritt, Aufgabe (Task), TicketStatus, DatumsFilter, TicketSuche
-Data/          TicketDbContext (EF Core), DatenbankAktualisierung (Schema-Ergänzung + Backup)
-Services/      TicketService – Laden, Speichern, Löschen
-Components/
-  Pages/       Uebersicht (Liste), Board (Kanban), Taskboard, Statistik, TicketDetail (Bearbeiten)
-  Layout/      MainLayout.razor (Seitenleiste)
-  Shared/      MdText, MdDate, MdSwitch (Material-Eingabefelder), Icon, StatusBadge
-wwwroot/       app.css (Material-3-Farben, Layout, Komponenten-Anpassungen)
-Program.cs     Start, Datenbank anlegen, Browser öffnen
+Kern/              Rahmen: Layout, Startseite, Einstellungen, Modul-Vertrag, UI-Bausteine, Datenbank-Hilfe
+Module/<Name>/     <Name>Modul.cs, Models, Data, Services, Seiten, Komponenten
+Tests/             Prüfungen der Rechenlogik (eigenes Projekt)
+wwwroot/           app.css, code.js (Kopieren, Farbgebung), editor.js, bilder.js
+Program.cs         Module anmelden, Datenbanken anlegen, Browser öffnen
 ```
+
+Prüfungen ausführen: `dotnet run --project Tests`
+
+### Neues Modul anlegen
+
+1. Ordner `Module/<Name>/` anlegen und `<Name>Modul : IModul` schreiben (`Kern/Modul/IModul.cs`). Pflicht sind Id, Name, Symbol, Basisroute, Reihenfolge, `RegistriereDienste` und `InitialisiereAsync`.
+2. In `Program.cs` mit `builder.Services.AddModul<<Name>Modul>(builder.Configuration);` anmelden.
+3. In `appsettings.json` unter `Module` eintragen (`"Aktiv": false` blendet das Modul aus).
+
+Module verwenden nur den Kern, nie einander.
 
 ## Einstellungen (`appsettings.json`)
 
 - `"Urls": "http://localhost:5080"` → Port ändern, falls 5080 belegt ist.
 - `"BrowserOeffnen": false` → Browser nicht automatisch öffnen.
+- `"App": { "Name": … }` → Name der App.
+- `"Module": { "<Name>": { "Aktiv": false } }` → Modul abschalten.
+- `"Snippets": { "MaxInhaltKb": 200 }` → Größte Länge eines Snippets.
 
 ## Datenbank-Aktualisierung und Sicherungen
 
-Beim Start prüft die App, ob neue Tabellen fehlen (`Data/DatenbankAktualisierung.cs`), und ergänzt sie – vorhandene Tickets bleiben erhalten.
+Beim Start prüft die App, ob neue Tabellen fehlen (`Kern/Daten/DatenbankHilfe.cs`), und ergänzt sie – vorhandene Daten bleiben erhalten.
 Vor jeder solchen Änderung wird automatisch eine Kopie nach `Daten/Backups/` geschrieben.
 
 ## Hinweis zu späteren Änderungen am Datenmodell
 
 Die Datenbank wird per `EnsureCreated()` angelegt. Wenn du später **neue Felder** hinzufügst, gibt es zwei Wege:
-- **Einfach:** `Daten/tickets.db` löschen, dann wird sie neu erzeugt. Achtung: Dabei gehen alle Tickets verloren.
+- **Einfach:** die Datei des Moduls in `Daten/` löschen, dann wird sie neu erzeugt. Achtung: Dabei gehen alle Daten des Moduls verloren.
 - **Sauber:** auf EF-Core-Migrationen umstellen (`dotnet tool install -g dotnet-ef`, dann `dotnet ef migrations add Initial`
   und in `Program.cs` `EnsureCreated()` durch `Migrate()` ersetzen).
 
@@ -102,9 +137,10 @@ Im Projektordner (neben der `.csproj`):
 | Aktion | Befehl |
 |---|---|
 | Erststart / nach Code-Änderungen | `docker compose up -d --build` |
-| Backup der Datenbank | `docker compose cp ticketsystem:/app/Daten/tickets.db ./backup-tickets.db` |
+| Backup aller Daten | `docker compose cp schreibtisch:/app/Daten ./backup-daten` |
 | Logs ansehen | `docker compose logs -f` |
 | Anhalten | `docker compose stop` |
 
 Der Container läuft mit `restart: unless-stopped`. Er startet also automatisch mit Rancher Desktop (Engine: dockerd/moby, Autostart beim Login aktiv).
-Die Datenbank liegt im Docker-Volume `ticket-daten`, die Zeitzone ist auf `Europe/Berlin` gesetzt, und die App ist nur lokal unter http://localhost:5080 erreichbar.
+Lief vorher der Container `ticketsystem`, beim ersten Start einmal `docker compose up -d --build --remove-orphans` verwenden.
+Die Datenbanken liegen im Docker-Volume `ticket-daten`, die Zeitzone ist auf `Europe/Berlin` gesetzt, und die App ist nur lokal unter http://localhost:5080 erreichbar.
