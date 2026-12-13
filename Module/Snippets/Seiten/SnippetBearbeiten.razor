@@ -1,0 +1,269 @@
+@page "/snippets/neu"
+@page "/snippets/{Id:int}"
+@implements IAsyncDisposable
+@inject SnippetService Service
+@inject NavigationManager Nav
+@inject Entwurf Entwurf
+
+<PageTitle>@(model.Titel.Length > 0 ? model.Titel : "Neues Snippet") – Snippets</PageTitle>
+<NavigationLock OnBeforeInternalNavigation="_ => BeimVerlassen()" />
+
+<div class="list-head">
+    <div class="kachel-knoepfe">
+        <md-icon-button title="Zurück" @onclick='() => Nav.NavigateTo("snippets")'><md-icon>arrow_back</md-icon></md-icon-button>
+        <h1 class="headline">@(model.Id == 0 ? "Neues Snippet" : model.Titel)</h1>
+    </div>
+    <div class="kachel-knoepfe">
+        <span class="meta" role="status">@status</span>
+        @if (model.Id != 0)
+        {
+            <KopierKnopf Id="model.Id" Vorher="SpeichernAsync" />
+            <md-outlined-button @onclick="Duplizieren"><md-icon slot="icon">file_copy</md-icon>Duplizieren</md-outlined-button>
+            @if (loeschen)
+            {
+                <md-text-button @onclick="() => loeschen = false">Abbrechen</md-text-button>
+                <md-filled-button class="danger" @onclick="Loeschen">Wirklich löschen</md-filled-button>
+            }
+            else
+            {
+                <md-outlined-button @onclick="() => loeschen = true"><md-icon slot="icon">delete</md-icon>Löschen</md-outlined-button>
+            }
+        }
+    </div>
+</div>
+
+@if (fehlt)
+{
+    <div class="empty"><p>Dieses Snippet gibt es nicht (mehr).</p></div>
+}
+else if (bestand is { } b)
+{
+    var sprache = b.SpracheVon(model.SpracheId);
+    var o = b.Optionen;
+    <div class="snippet-editor">
+        <section class="pane tonal">
+            <label class="feld">Titel<input @bind="model.Titel" @bind:event="oninput" @bind:after="Geplant" /></label>
+            <label class="feld">Beschreibung<input @bind="model.Beschreibung" @bind:event="oninput" @bind:after="Geplant" /></label>
+            <label class="feld">Sprache
+                <select @bind="model.SpracheId" @bind:after="Geplant">
+                    @foreach (var s in b.Sprachen.Where(s => s.Aktiv || s.Id == model.SpracheId)) { <option value="@s.Id">@s.Anzeigename</option> }
+                </select>
+            </label>
+            <label class="feld">Sammlung
+                <select value="@model.SammlungId" @onchange="SammlungWaehlen">
+                    <option value="">– keine –</option>
+                    @foreach (var s in b.Sammlungen) { <option value="@s.Id">@s.Name</option> }
+                </select>
+            </label>
+            <div class="legende">
+                @foreach (var t in tags)
+                {
+                    var tag = t;
+                    <button type="button" class="tag-chip an" title="Tag entfernen" @onclick="() => TagEntfernen(tag)">@tag ×</button>
+                }
+            </div>
+            <label class="feld">Tags (Enter oder Komma)
+                <input list="tag-vorschlaege" @bind="neuerTag" @bind:event="oninput" @bind:after="TagPruefen" @onkeydown="TagTaste" @onblur="TagUebernehmen" />
+            </label>
+            <datalist id="tag-vorschlaege">
+                @foreach (var t in b.Tags.Except(tags, StringComparer.OrdinalIgnoreCase)) { <option value="@t"></option> }
+            </datalist>
+            <label class="feld zeile"><input type="checkbox" @bind="model.MitPlatzhaltern" @bind:after="Geplant" /> Mit Platzhaltern (@o.Platzhalter)</label>
+            <label class="feld zeile"><input type="checkbox" @bind="model.Favorit" @bind:after="Geplant" /> Favorit</label>
+            @if (model.Id != 0)
+            {
+                <dl class="bilanz">
+                    <dt>Zuletzt benutzt</dt><dd>@(aktuell?.ZuletztBenutzt?.ToString("dd.MM.yyyy HH:mm") ?? "–")</dd>
+                    <dt>Kopiert</dt><dd>@(aktuell?.KopierAnzahl ?? 0)-mal</dd>
+                    <dt>Angelegt</dt><dd>@aktuell?.Angelegt.ToString("dd.MM.yyyy")</dd>
+                    <dt>Geändert</dt><dd>@aktuell?.Geaendert.ToString("dd.MM.yyyy HH:mm")</dd>
+                </dl>
+            }
+        </section>
+
+        <section class="pane tonal">
+            @if (Fehler is not null) { <div class="banner error"><md-icon>warning</md-icon><span>@Fehler</span></div> }
+            <div class="editor-feld @(o.Zeilenumbruch ? "umbruch" : null)">
+                @if (o.Zeilennummern && !o.Zeilenumbruch)
+                {
+                    <pre aria-hidden="true">@string.Join("\n", Enumerable.Range(1, Zeilen))</pre>
+                }
+                <textarea aria-label="Inhalt" spellcheck="false" data-einzug="@o.Tabbreite" style="tab-size:@o.Tabbreite"
+                          rows="@Math.Max(12, Zeilen + 1)" wrap="@(o.Zeilenumbruch ? "soft" : "off")"
+                          @bind="model.Inhalt" @bind:event="oninput" @bind:after="Geplant"></textarea>
+            </div>
+            <p class="meta">Keine Passwörter oder Tokens ablegen – Snippets liegen im Klartext. Tab rückt ein, mit Esc danach springt Tab weiter.</p>
+            @if (model.Inhalt.Length > 0)
+            {
+                <h2 class="pane-title">Vorschau</h2>
+                <CodeAnzeige Text="@model.Inhalt" Sprache="@sprache.FarbKennung" Titel="@sprache.Anzeigename" MitKopf="true"
+                             Zeilennummern="o.Zeilennummern" Umbruch="o.Zeilenumbruch" Tabbreite="o.Tabbreite" />
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private Bestand? bestand;
+    private Snippet model = new();
+    private Snippet? aktuell;                    // Stand in der Datenbank (Zähler, Zeiten)
+    private List<string> tags = [];
+    private string neuerTag = "", status = "";
+    private string? Fehler;
+    private bool geladen, fehlt, loeschen, offen, beendet, verlaesst;
+    private CancellationTokenSource? warten;
+    private readonly SemaphoreSlim speichern = new(1, 1);
+
+    private int Zeilen => model.Inhalt.Count(c => c == '\n') + 1;
+
+    protected override void OnInitialized() => Service.Geaendert += OnGeaendert;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Nach dem ersten Speichern wechselt nur die Adresse – dann nicht neu laden
+        if (geladen && (Id ?? 0) == model.Id) return;
+        geladen = true;
+        fehlt = loeschen = offen = false;
+        status = "";
+        Fehler = null;
+        bestand = await Service.BestandAsync();
+        if (Id is { } id)
+        {
+            var a = bestand.Snippets.FirstOrDefault(x => x.Snippet.Id == id);
+            if (a is null) { fehlt = true; return; }
+            model = a.Snippet;
+            aktuell = a.Snippet;
+            tags = a.Tags.ToList();
+        }
+        else
+        {
+            var standard = bestand.Sprachen.FirstOrDefault(s => s.Id == bestand.Optionen.StandardSpracheId && s.Aktiv)
+                ?? bestand.Sprachen.First(s => s.Aktiv);
+            model = new Snippet { SpracheId = standard.Id, Inhalt = Entwurf.Inhalt ?? "" };
+            Entwurf.Inhalt = null;
+            aktuell = null;
+            tags = [];
+            offen = model.Inhalt.Length > 0;
+        }
+    }
+
+    // Eingaben nicht überschreiben – nur Zähler, Zeiten und Listen auffrischen
+    private void OnGeaendert() => _ = InvokeAsync(async () =>
+    {
+        bestand = await Service.BestandAsync();
+        aktuell = bestand.Snippets.FirstOrDefault(x => x.Snippet.Id == model.Id)?.Snippet;
+        StateHasChanged();
+    });
+
+    private void SammlungWaehlen(ChangeEventArgs e)
+    {
+        model.SammlungId = int.TryParse(e.Value?.ToString(), out var i) ? i : null;
+        Geplant();
+    }
+
+    private void TagTaste(KeyboardEventArgs e) { if (e.Key == "Enter") TagUebernehmen(); }
+    private void TagPruefen() { if (neuerTag.Contains(',')) TagUebernehmen(); }
+    private void TagUebernehmen()
+    {
+        var neu = SnippetSuche.Tags(tags.Concat(neuerTag.Split(',')));
+        neuerTag = "";
+        if (neu.Count == tags.Count) return;
+        tags = neu;
+        Geplant();
+    }
+
+    private void TagEntfernen(string tag)
+    {
+        tags.Remove(tag);
+        Geplant();
+    }
+
+    /// <summary>Speichert eine Sekunde nach der letzten Eingabe.</summary>
+    private void Geplant()
+    {
+        offen = true;
+        status = "";
+        warten?.Cancel();
+        warten = new CancellationTokenSource();
+        _ = Warten(warten.Token);
+    }
+
+    private async Task Warten(CancellationToken abbruch)
+    {
+        try { await Task.Delay(1000, abbruch); }
+        catch (TaskCanceledException) { return; }
+        await InvokeAsync(async () => { await SpeichernAsync(); StateHasChanged(); });
+    }
+
+    private async Task SpeichernAsync()
+    {
+        await speichern.WaitAsync();
+        try
+        {
+            if (!offen || fehlt) return;
+            if (string.IsNullOrWhiteSpace(model.Titel) || model.Inhalt.Length == 0)
+            {
+                status = "Titel und Inhalt fehlen noch – nicht gespeichert";
+                return;
+            }
+            offen = false;
+            var neu = model.Id == 0;
+            model.Id = await Service.SpeichernAsync(model, tags);
+            status = "Gespeichert";
+            Fehler = null;
+            if (neu && !beendet && !verlaesst) await InvokeAsync(() => { if (Nav.ToBaseRelativePath(Nav.Uri) == "snippets/neu") _ = AdresseErsetzen(); });
+        }
+        catch (InvalidOperationException ex)
+        {
+            Fehler = ex.Message;
+            status = "Nicht gespeichert";
+            offen = true;
+        }
+        finally
+        {
+            speichern.Release();
+        }
+    }
+
+    // Beim Weggehen sichern, ohne danach noch auf die Adresse des neuen Snippets umzuleiten
+    private async Task BeimVerlassen()
+    {
+        verlaesst = true;
+        try { await SpeichernAsync(); }
+        finally { verlaesst = false; }
+    }
+
+    // Erst nach Freigabe der Sperre navigieren, sonst wartet die NavigationLock auf sich selbst
+    private async Task AdresseErsetzen()
+    {
+        await Task.Yield();
+        if (!beendet) Nav.NavigateTo($"snippets/{model.Id}", replace: true);
+    }
+
+    private async Task Duplizieren()
+    {
+        await SpeichernAsync();
+        var id = await Service.DuplizierenAsync(model.Id);
+        Nav.NavigateTo($"snippets/{id}");
+    }
+
+    private async Task Loeschen()
+    {
+        warten?.Cancel();
+        offen = false;
+        await Service.LoeschenAsync(model.Id);
+        fehlt = true;
+        Nav.NavigateTo("snippets");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        beendet = true;
+        warten?.Cancel();
+        Service.Geaendert -= OnGeaendert;
+        // letzte Eingaben sichern (z. B. beim Schließen des Tabs)
+        await SpeichernAsync();
+    }
+}

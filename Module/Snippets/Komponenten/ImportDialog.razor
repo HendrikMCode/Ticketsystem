@@ -1,0 +1,67 @@
+@inject SnippetService Service
+
+<div class="dialog-scrim">
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="Importieren">
+        <h2 class="pane-title">Importieren</h2>
+        <InputFile OnChange="Gewaehlt" accept=".json,application/json" />
+        @if (datei is not null)
+        {
+            <p>@neu neu, @gleich gleich, @geaendert geändert</p>
+            @if (geaendert > 0)
+            {
+                <label class="feld zeile"><input type="checkbox" @bind="ueberschreiben" /> Geänderte Snippets mit dem Stand aus der Datei überschreiben</label>
+            }
+            <p class="meta">Vorher wird eine Sicherung nach Daten/Backups geschrieben.</p>
+        }
+        @if (meldung is not null) { <p>@meldung</p> }
+        @if (fehler is not null) { <div class="val">@fehler</div> }
+        <div class="dialog-knoepfe">
+            <md-text-button type="button" @onclick="Schliessen">@(meldung is null ? "Abbrechen" : "Schließen")</md-text-button>
+            @if (datei is not null)
+            {
+                <md-filled-button type="button" @onclick="Uebernehmen">Übernehmen</md-filled-button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback Schliessen { get; set; }
+
+    private ExportDatei? datei;
+    private int neu, gleich, geaendert;
+    private bool ueberschreiben;
+    private string? fehler, meldung;
+
+    private async Task Gewaehlt(InputFileChangeEventArgs e)
+    {
+        datei = null;
+        fehler = meldung = null;
+        try
+        {
+            using var leser = new StreamReader(e.File.OpenReadStream(SnippetTransfer.MaxBytes));
+            var gelesen = SnippetTransfer.Lesen(await leser.ReadToEndAsync(), Service.MaxZeichen);
+            var bestand = await Service.BestandAsync();
+            var vorhanden = bestand.Snippets.ToDictionary(a => a.Snippet.Kennung);
+            var arten = gelesen.Snippets.Select(s => SnippetTransfer.Vergleichen(s,
+                vorhanden.TryGetValue(s.Kennung, out var a) ? SnippetService.AlsExport(bestand, a) : null)).ToList();
+            neu = arten.Count(a => a == ImportArt.Neu);
+            gleich = arten.Count(a => a == ImportArt.Gleich);
+            geaendert = arten.Count(a => a == ImportArt.Geaendert);
+            datei = gelesen;
+        }
+        catch (InvalidOperationException ex) { fehler = ex.Message; }
+        catch (IOException) { fehler = "Die Datei ist zu groß oder nicht lesbar."; }
+    }
+
+    private async Task Uebernehmen()
+    {
+        try
+        {
+            var (n, u) = await Service.ImportierenAsync(datei!, ueberschreiben);
+            meldung = $"{n} neu angelegt, {u} überschrieben.";
+            datei = null;
+        }
+        catch (InvalidOperationException ex) { fehler = ex.Message; }
+    }
+}

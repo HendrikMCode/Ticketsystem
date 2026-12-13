@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Schreibtisch.Kern;
 using Schreibtisch.Kern.Modul;
 using Schreibtisch.Module.Arbeitszeit;
+using Schreibtisch.Module.Snippets;
 using Schreibtisch.Module.Tickets;
 
 var kultur = new CultureInfo("de-DE");
@@ -25,9 +26,12 @@ builder.Services.AddDataProtection()
 // ── Module (abschaltbar über "Module:<Name>:Aktiv") ────────────────────
 builder.Services.AddModul<TicketsModul>(builder.Configuration);
 builder.Services.AddModul<ArbeitszeitModul>(builder.Configuration);
+builder.Services.AddModul<SnippetsModul>(builder.Configuration);
 
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents()
+    // Snippets schicken ihren ganzen Inhalt bei Eingaben an den Server (Standard wären nur 32 KB)
+    .AddHubOptions(o => o.MaximumReceiveMessageSize = 2 * 1024 * 1024);
 
 var app = builder.Build();
 var registry = app.Services.GetRequiredService<ModulRegistry>();

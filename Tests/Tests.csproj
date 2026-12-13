@@ -12,6 +12,10 @@
     <Compile Include="../Module/Arbeitszeit/Services/Stempeluhr.cs" />
     <Compile Include="../Module/Arbeitszeit/Services/ZeitStand.cs" />
     <Compile Include="../Module/Arbeitszeit/Services/Format.cs" />
+    <Compile Include="../Module/Snippets/Models/*.cs" />
+    <Compile Include="../Module/Snippets/Services/PlatzhalterRechner.cs" />
+    <Compile Include="../Module/Snippets/Services/SnippetSuche.cs" />
+    <Compile Include="../Module/Snippets/Services/SnippetTransfer.cs" />
     <Compile Include="../Kern/AlteAdressen.cs" />
   </ItemGroup>
 </Project>

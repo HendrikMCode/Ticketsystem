@@ -1,0 +1,82 @@
+@* Kopiert ein Snippet in die Zwischenablage, bei Platzhaltern erst nach dem Ausfüllen. *@
+@inject SnippetService Service
+@inject IJSRuntime JS
+
+<md-filled-tonal-button type="button" @onclick="Klick">
+    <md-icon slot="icon">@(kopiert ? "check" : "content_copy")</md-icon>@(kopiert ? "Kopiert" : "Kopieren")
+</md-filled-tonal-button>
+@if (fehler is not null) { <span class="val">@fehler</span> }
+
+@if (platzhalter is not null)
+{
+    <div class="dialog-scrim">
+        <div class="dialog" role="dialog" aria-modal="true" aria-label="Platzhalter ausfüllen">
+            <h2 class="pane-title">Platzhalter ausfüllen</h2>
+            <p class="meta">@titel</p>
+            @foreach (var p in platzhalter)
+            {
+                var name = p.Name;
+                <label class="feld">@name<input type="text" value="@werte[name]" @oninput="e => werte[name] = e.Value?.ToString() ?? string.Empty" /></label>
+            }
+            @if (werte.Values.Any(string.IsNullOrEmpty)) { <p class="meta">Leere Felder werden durch nichts ersetzt.</p> }
+            <CodeAnzeige Text="@Ergebnis" Sprache="@sprache" MitKopf="false" Umbruch="true" />
+            <div class="dialog-knoepfe">
+                <md-text-button type="button" @onclick="() => platzhalter = null">Abbrechen</md-text-button>
+                <md-filled-button type="button" @onclick="() => Kopieren(Ergebnis)">Kopieren</md-filled-button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public int Id { get; set; }
+    /// <summary>Läuft vor dem Kopieren, z. B. um ungespeicherte Änderungen zu sichern.</summary>
+    [Parameter] public Func<Task>? Vorher { get; set; }
+
+    private bool kopiert;
+    private string? fehler, titel, sprache, inhalt, schreibweise;
+    private List<Platzhalter>? platzhalter;
+    private readonly Dictionary<string, string> werte = new();
+
+    private string Ergebnis => PlatzhalterRechner.Ersetzen(inhalt!, schreibweise!, werte);
+
+    private async Task Klick()
+    {
+        fehler = null;
+        if (Vorher is not null) await Vorher();
+        var bestand = await Service.BestandAsync();
+        var a = bestand.Snippets.FirstOrDefault(x => x.Snippet.Id == Id);
+        if (a is null) { fehler = "Nicht gefunden."; return; }
+        inhalt = a.Snippet.Inhalt;
+        if (a.Snippet.MitPlatzhaltern)
+        {
+            schreibweise = bestand.Optionen.Platzhalter;
+            var gefunden = PlatzhalterRechner.Finden(inhalt, schreibweise);
+            if (gefunden.Count > 0)
+            {
+                titel = a.Snippet.Titel;
+                sprache = bestand.SpracheVon(a.Snippet.SpracheId).FarbKennung;
+                werte.Clear();
+                foreach (var p in gefunden) werte[p.Name] = p.Vorgabe;
+                platzhalter = gefunden;
+                return;
+            }
+        }
+        await Kopieren(inhalt);
+    }
+
+    private async Task Kopieren(string text)
+    {
+        platzhalter = null;
+        if (!await JS.InvokeAsync<bool>("schreibtisch.kopieren", text))
+        {
+            fehler = "Die Zwischenablage ist nicht erreichbar.";
+            return;
+        }
+        await Service.KopiertAsync(Id);
+        kopiert = true;
+        StateHasChanged();
+        await Task.Delay(1500);
+        kopiert = false;
+    }
+}

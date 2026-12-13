@@ -1,0 +1,130 @@
+@page "/snippets/einstellungen"
+@inherits SnippetBasis
+@inject SnippetEinstellungsService Verwaltung
+
+<PageTitle>Einstellungen – Snippets</PageTitle>
+
+<div class="list-head"><div><h1 class="headline">Einstellungen</h1></div></div>
+@if (Fehler is not null) { <div class="banner error"><md-icon>warning</md-icon><span>@Fehler</span></div> }
+
+@if (Bestand is { } b && o is not null)
+{
+    <div class="einstellungen-grid">
+        <section class="pane tonal">
+            <h2 class="pane-title">Anzeige</h2>
+            <label class="feld">Ansicht<select @bind="o.AlsListe"><option value="False">Karten</option><option value="True">Liste</option></select></label>
+            <label class="feld">Standard-Sortierung
+                <select @bind="o.Sortierung">
+                    <option value="@SnippetSortierung.ZuletztBenutzt">zuletzt benutzt</option>
+                    <option value="@SnippetSortierung.ZuletztGeaendert">zuletzt geändert</option>
+                    <option value="@SnippetSortierung.Titel">Titel (A–Z)</option>
+                    <option value="@SnippetSortierung.AmHaeufigsten">am häufigsten kopiert</option>
+                </select>
+            </label>
+            <label class="feld zeile"><input type="checkbox" @bind="o.Zeilennummern" /> Zeilennummern</label>
+            <label class="feld zeile"><input type="checkbox" @bind="o.Zeilenumbruch" /> Zeilenumbruch</label>
+            <label class="feld">Tabbreite<select @bind="o.Tabbreite"><option value="2">2</option><option value="4">4</option><option value="8">8</option></select></label>
+            <label class="feld">Snippets in der Startkachel<input type="number" min="0" max="20" @bind="o.FavoritenInKachel" /></label>
+            <label class="feld">Standard-Sprache
+                <select @bind="o.StandardSpracheId">@foreach (var s in b.Sprachen.Where(s => s.Aktiv)) { <option value="@s.Id">@s.Anzeigename</option> }</select>
+            </label>
+            <h2 class="pane-title">Platzhalter</h2>
+            <label class="feld">Schreibweise (muss „Name“ enthalten)<input @bind="o.Platzhalter" /></label>
+            <div class="kachel-knoepfe">
+                <md-filled-button @onclick="Speichern">Speichern</md-filled-button>
+                <md-text-button @onclick="Zuruecksetzen">Auf Standard zurücksetzen</md-text-button>
+                @if (gespeichert) { <span class="meta">Gespeichert</span> }
+            </div>
+        </section>
+
+        <section class="pane tonal">
+            <h2 class="pane-title">Sprachen</h2>
+            @foreach (var sprache in sprachen)
+            {
+                var x = sprache;
+                <div class="feld-reihe" @key="x.Id">
+                    <label class="feld">Name<input class="schmal" @bind="x.Anzeigename" /></label>
+                    <label class="feld">highlight.js<input class="schmal" @bind="x.FarbKennung" /></label>
+                    <label class="feld">Endung<input class="schmal" @bind="x.Endung" /></label>
+                    <label class="feld">Platz<input type="number" class="schmal" @bind="x.Sortierung" /></label>
+                    <label class="feld">Aktiv<input type="checkbox" @bind="x.Aktiv" /></label>
+                    <md-icon-button title="Sprache speichern" @onclick="() => Versuche(() => Verwaltung.SpracheSpeichernAsync(x))"><md-icon>save</md-icon></md-icon-button>
+                    @if (x.Id != 0) { <md-icon-button title="Entfernen (benutzte Sprachen werden ausgeblendet)" @onclick="() => Versuche(() => Verwaltung.SpracheEntfernenAsync(x.Id))"><md-icon>delete</md-icon></md-icon-button> }
+                </div>
+            }
+            <div class="kachel-knoepfe">
+                <md-outlined-button @onclick='() => sprachen.Add(new Sprache { Anzeigename = "Neue Sprache", Sortierung = sprachen.Count + 1 })'>Sprache hinzufügen</md-outlined-button>
+                <md-text-button @onclick="() => Versuche(Verwaltung.SprachenZuruecksetzenAsync)">Auf Standard zurücksetzen</md-text-button>
+            </div>
+        </section>
+
+        <section class="pane tonal">
+            <h2 class="pane-title">Sammlungen</h2>
+            @foreach (var sammlung in sammlungen)
+            {
+                var x = sammlung;
+                <div class="feld-reihe" @key="x.Id">
+                    <label class="feld">Name<input @bind="x.Name" /></label>
+                    <label class="feld">Symbol<input class="schmal" @bind="x.Symbol" /></label>
+                    <label class="feld">Platz<input type="number" class="schmal" @bind="x.Sortierung" /></label>
+                    <md-icon-button title="Sammlung speichern" @onclick="() => Versuche(() => Service.SammlungSpeichernAsync(x))"><md-icon>save</md-icon></md-icon-button>
+                    @if (loeschen == x.Id)
+                    {
+                        <span class="meta">Snippets bleiben erhalten.</span>
+                        <md-filled-button class="danger" @onclick="() => Versuche(() => Service.SammlungLoeschenAsync(x.Id))">Löschen</md-filled-button>
+                    }
+                    else if (x.Id != 0)
+                    {
+                        <md-icon-button title="Löschen" @onclick="() => loeschen = x.Id"><md-icon>delete</md-icon></md-icon-button>
+                    }
+                </div>
+            }
+            <md-outlined-button @onclick='() => sammlungen.Add(new Sammlung { Name = "Neue Sammlung", Sortierung = sammlungen.Count + 1 })'>Sammlung hinzufügen</md-outlined-button>
+
+            <h2 class="pane-title">Tags</h2>
+            <p class="meta">Umbenennen auf einen vorhandenen Namen führt beide Tags zusammen. Unbenutzte Tags verschwinden von selbst.</p>
+            <div class="feld-reihe">
+                <label class="feld">Tag<select @bind="alterTag"><option value="">–</option>@foreach (var t in b.Tags) { <option value="@t">@t</option> }</select></label>
+                <label class="feld">Neuer Name<input @bind="neuerName" /></label>
+                <md-outlined-button @onclick="Umbenennen">Umbenennen</md-outlined-button>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private Optionen? o;
+    private List<Sprache> sprachen = [];
+    private List<Sammlung> sammlungen = [];
+    private string alterTag = "", neuerName = "";
+    private int loeschen;
+    private bool gespeichert;
+
+    protected override async Task Laden()
+    {
+        await base.Laden();
+        o ??= Bestand!.Optionen;
+        sprachen = Bestand!.Sprachen.ToList();
+        sammlungen = Bestand!.Sammlungen.ToList();
+    }
+
+    private async Task Speichern()
+    {
+        gespeichert = false;
+        var i = o!.Platzhalter.IndexOf("Name", StringComparison.Ordinal);
+        if (i <= 0 || i + 4 >= o.Platzhalter.Length) { Fehler = "Die Schreibweise braucht Zeichen vor und nach „Name“, z. B. <<Name>>."; return; }
+        gespeichert = await Versuche(() => Verwaltung.OptionenSpeichernAsync(o));
+    }
+
+    private async Task Zuruecksetzen()
+    {
+        var neu = new Optionen { StandardSpracheId = Bestand!.Sprachen.First(s => s.Aktiv).Id };
+        if (await Versuche(() => Verwaltung.OptionenSpeichernAsync(neu))) o = neu;
+    }
+
+    private async Task Umbenennen()
+    {
+        if (alterTag.Length == 0) return;
+        if (await Versuche(() => Service.TagUmbenennenAsync(alterTag, neuerName))) alterTag = neuerName = "";
+    }
+}

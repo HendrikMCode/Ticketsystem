@@ -1725,7 +1725,7 @@ textarea.m3-input { resize: vertical; }
 .code-block .code-zeilen pre.code-nummern { flex: 0 0 auto; text-align: right; opacity: .55; user-select: none; padding-right: 0; }
 .code-block.umbruch pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* ═══ Arbeitszeit ═══════════════════════════════════════════════════ */
+/* ═══ Arbeitszeit (Formulare, Dialoge und .z-chip nutzen auch die Snippets) ═══════════════════════════════════════════════════ */
 /* Farbrollen für Orte und Abwesenheitsarten */
 :root {
     --f-blau: #0b4a99; --f-orange: #c77700; --f-grau: #bfc3cc; --f-tuerkis: #00796b;
@@ -1792,6 +1792,32 @@ textarea.m3-input { resize: vertical; }
 .feld input[type=checkbox] { width: 18px; height: 18px; }
 .feld input.schmal { width: 84px; }
 @media (max-width: 640px) { .tag-zeile { grid-template-columns: 70px minmax(160px, 1fr) 70px 60px; } .surface > .pane { overflow-x: auto; } }
+
+/* ═══ Snippets ══════════════════════════════════════════════════════ */
+.snippet-seite { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.snippet-filter { display: flex; flex-direction: column; gap: 4px; }
+.filter-zeile { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 18px; background: none; color: inherit; font: 14px var(--md-ref-typeface-plain); text-align: left; cursor: pointer; --md-icon-size: 18px; }
+.filter-zeile span { flex: 1; }
+.filter-zeile.an, .tag-chip.an { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.tag-chip { min-height: 32px; padding: 0 12px; border: 1px solid var(--md-sys-color-outline); border-radius: 8px; background: none; color: inherit; font: 13px var(--md-ref-typeface-plain); cursor: pointer; }
+.snippet-werkzeuge { align-items: flex-end; }
+.snippet-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+.snippet-liste { display: flex; flex-direction: column; gap: 8px; }
+.snippet-karte { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; border-radius: 16px; background: var(--pane-bg); }
+.snippet-titel { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.snippet-titel a { color: inherit; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.snippet-auszug { display: block; color: inherit; text-decoration: none; }
+.snippet-karte .legende { margin: 0; }
+.snippet-liste .snippet-karte { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 16px; }
+.snippet-liste .snippet-titel { flex: 1 1 260px; justify-content: flex-start; }
+.snippet-editor { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.snippet-editor .pane { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.editor-feld { display: flex; border: 1px solid var(--md-sys-color-outline); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
+.editor-feld pre, .editor-feld textarea { margin: 0; padding: 12px; font: 13px/20px ui-monospace, "Cascadia Code", Consolas, monospace; }
+.editor-feld pre { text-align: right; user-select: none; opacity: .5; }
+.editor-feld textarea { flex: 1; min-width: 0; border: 0; resize: none; overflow-y: hidden; background: transparent; color: var(--md-sys-color-on-surface); white-space: pre; }
+.editor-feld.umbruch textarea { white-space: pre-wrap; resize: vertical; overflow-y: auto; }
+@media (max-width: 900px) { .snippet-seite, .snippet-editor { grid-template-columns: 1fr; } .snippet-karten { grid-template-columns: 1fr; } }
 
 /* ═══ Blazor-Fehlerleiste ═══════════════════════════════════════════ */
 #blazor-error-ui {

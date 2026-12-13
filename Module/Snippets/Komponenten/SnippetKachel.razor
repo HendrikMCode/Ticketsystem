@@ -1,0 +1,30 @@
+@inherits SnippetBasis
+@inject NavigationManager Nav
+
+<section class="kachel">
+    <h2 class="kachel-titel"><md-icon>data_object</md-icon>Snippets</h2>
+    @if (Bestand is { } b)
+    {
+        if (b.Snippets.Count == 0)
+        {
+            <p class="meta">Noch keine Snippets.</p>
+            <div class="kachel-knoepfe"><md-filled-button @onclick='() => Nav.NavigateTo("snippets/neu")'>Snippet anlegen</md-filled-button></div>
+        }
+        else
+        {
+            var favoriten = b.Snippets.Where(a => a.Snippet.Favorit).ToList();
+            var auswahl = SnippetSuche.Anwenden(favoriten.Count > 0 ? favoriten : b.Snippets, new(), SnippetSortierung.ZuletztBenutzt)
+                .Take(b.Optionen.FavoritenInKachel);
+            <div class="uhr">@b.Snippets.Count</div>
+            <p class="meta">@(favoriten.Count > 0 ? "Favoriten" : "Zuletzt benutzt")</p>
+            foreach (var a in auswahl)
+            {
+                <div class="kachel-zeile" @key="a.Snippet.Id">
+                    <a class="kachel-text" href="snippets/@a.Snippet.Id">@a.Snippet.Titel</a>
+                    <KopierKnopf Id="a.Snippet.Id" />
+                </div>
+            }
+            <div class="kachel-knoepfe"><md-text-button @onclick='() => Nav.NavigateTo("snippets")'>Zu den Snippets</md-text-button></div>
+        }
+    }
+</section>

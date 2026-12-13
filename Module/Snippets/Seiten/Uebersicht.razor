@@ -1,0 +1,208 @@
+@page "/snippets"
+@inherits SnippetBasis
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject Entwurf Entwurf
+@inject SnippetEinstellungsService Verwaltung
+
+<PageTitle>Snippets</PageTitle>
+
+@if (Bestand is { } b)
+{
+    var filter = new SnippetFilter(Q, SammlungId, SpracheId, Tag, Fav == true);
+    var sortierung = Enum.TryParse<SnippetSortierung>(Sort, out var s) ? s : b.Optionen.Sortierung;
+    var treffer = SnippetSuche.Anwenden(b.Snippets, filter, sortierung);
+
+    <div class="list-head">
+        <div>
+            <h1 class="headline">@(filter.NurFavoriten ? "Favoriten" : "Snippets")</h1>
+            <p class="supporting">@(filter.Aktiv ? $"{treffer.Count} von {b.Snippets.Count}" : $"Alle Snippets · {b.Snippets.Count}")</p>
+        </div>
+        <div class="kachel-knoepfe">
+            <md-text-button @onclick="() => importieren = true"><md-icon slot="icon">upload</md-icon>Importieren</md-text-button>
+            <a class="pane-link" href="@ExportAdresse()" download><md-icon>download</md-icon>Exportieren@(filter.Aktiv ? " (gefiltert)" : "")</a>
+            <md-outlined-button @onclick="AusZwischenablage"><md-icon slot="icon">content_paste</md-icon>Aus Zwischenablage</md-outlined-button>
+            <md-filled-button @onclick="Neu"><md-icon slot="icon">add</md-icon>Snippet anlegen</md-filled-button>
+        </div>
+    </div>
+    @if (Fehler is not null) { <div class="banner error"><md-icon>warning</md-icon><span>@Fehler</span></div> }
+
+    <div class="snippet-seite">
+        <aside class="pane tonal snippet-filter">
+            <h3 class="kachel-unter">Sammlungen</h3>
+            @foreach (var c in b.Sammlungen)
+            {
+                @Filterzeile(c.Symbol, c.Name, b.Snippets.Count(a => a.Snippet.SammlungId == c.Id), SammlungId == c.Id,
+                    () => Setze("sammlung", SammlungId == c.Id ? null : c.Id))
+            }
+            @if (neueSammlung is null)
+            {
+                <md-text-button @onclick='() => neueSammlung = ""'><md-icon slot="icon">add</md-icon>Sammlung anlegen</md-text-button>
+            }
+            else
+            {
+                <div class="feld-reihe">
+                    <label class="feld">Name<input @bind="neueSammlung" /></label>
+                    <md-icon-button title="Anlegen" @onclick="SammlungAnlegen"><md-icon>check</md-icon></md-icon-button>
+                    <md-icon-button title="Abbrechen" @onclick="() => neueSammlung = null"><md-icon>close</md-icon></md-icon-button>
+                </div>
+            }
+            <h3 class="kachel-unter">Sprachen</h3>
+            @foreach (var sp in b.Sprachen.Where(x => b.Snippets.Any(a => a.Snippet.SpracheId == x.Id)))
+            {
+                @Filterzeile("code", sp.Anzeigename, b.Snippets.Count(a => a.Snippet.SpracheId == sp.Id), SpracheId == sp.Id,
+                    () => Setze("sprache", SpracheId == sp.Id ? null : sp.Id))
+            }
+            @if (b.Tags.Count > 0)
+            {
+                <h3 class="kachel-unter">Tags</h3>
+                <div class="legende">
+                    @foreach (var t in b.Tags)
+                    {
+                        var tag = t;
+                        var an = Tag.Contains(tag, StringComparer.OrdinalIgnoreCase);
+                        <button type="button" class="tag-chip @(an ? "an" : null)" aria-pressed="@(an ? "true" : "false")" @onclick="() => TagUmschalten(tag)">
+                            @tag <small>@b.Snippets.Count(a => a.Tags.Contains(tag))</small>
+                        </button>
+                    }
+                </div>
+            }
+            <label class="feld zeile"><input type="checkbox" checked="@filter.NurFavoriten" @onchange='e => Setze("fav", (bool)e.Value! ? true : null)' /> Nur Favoriten</label>
+            @if (filter.Aktiv) { <md-text-button @onclick='() => Nav.NavigateTo("snippets")'>Filter zurücksetzen</md-text-button> }
+        </aside>
+
+        <div>
+            <div class="feld-reihe snippet-werkzeuge">
+                <label class="feld">Sortierung
+                    <select value="@sortierung" @onchange='e => Setze("sort", e.Value?.ToString())'>
+                        <option value="@SnippetSortierung.ZuletztBenutzt">zuletzt benutzt</option>
+                        <option value="@SnippetSortierung.ZuletztGeaendert">zuletzt geändert</option>
+                        <option value="@SnippetSortierung.Titel">Titel (A–Z)</option>
+                        <option value="@SnippetSortierung.AmHaeufigsten">am häufigsten kopiert</option>
+                    </select>
+                </label>
+                <span class="spacer"></span>
+                <div class="segmente">
+                    <button type="button" class="segment @(!b.Optionen.AlsListe ? "an" : null)" title="Karten" @onclick="() => Ansicht(false)"><md-icon>grid_view</md-icon></button>
+                    <button type="button" class="segment @(b.Optionen.AlsListe ? "an" : null)" title="Liste" @onclick="() => Ansicht(true)"><md-icon>view_list</md-icon></button>
+                </div>
+            </div>
+
+            @if (b.Snippets.Count == 0)
+            {
+                <div class="empty"><p>Noch keine Snippets.</p><md-filled-button @onclick="Neu">Snippet anlegen</md-filled-button></div>
+            }
+            else if (treffer.Count == 0)
+            {
+                <div class="empty"><p>Nichts gefunden.</p><md-outlined-button @onclick='() => Nav.NavigateTo("snippets")'>Filter zurücksetzen</md-outlined-button></div>
+            }
+            <div class="@(b.Optionen.AlsListe ? "snippet-liste" : "snippet-karten")">
+                @foreach (var a in treffer.Take(anzahl))
+                {
+                    var x = a.Snippet;
+                    var sprache = b.SpracheVon(x.SpracheId);
+                    var luecken = x.MitPlatzhaltern ? PlatzhalterRechner.Finden(x.Inhalt, b.Optionen.Platzhalter).Count : 0;
+                    <article class="snippet-karte" @key="x.Id">
+                        <div class="snippet-titel">
+                            <a href="snippets/@x.Id">@x.Titel</a>
+                            <md-icon-button title="@(x.Favorit ? "Favorit entfernen" : "Als Favorit merken")" aria-pressed="@(x.Favorit ? "true" : "false")"
+                                            @onclick="() => Service.FavoritSetzenAsync(x.Id, !x.Favorit)">
+                                <md-icon data-filled="@(x.Favorit ? "true" : null)">star</md-icon>
+                            </md-icon-button>
+                        </div>
+                        @if (!b.Optionen.AlsListe)
+                        {
+                            @if (x.Beschreibung is not null) { <p class="meta">@x.Beschreibung</p> }
+                            <a class="snippet-auszug" href="snippets/@x.Id" aria-label="@($"{x.Titel} öffnen")">
+                                <CodeAnzeige Text="@SnippetSuche.Auszug(x.Inhalt)" Sprache="@sprache.FarbKennung" MitKopf="false" />
+                            </a>
+                        }
+                        <div class="legende">
+                            <span class="z-chip">@sprache.Anzeigename</span>
+                            @if (b.SammlungVon(x.SammlungId) is { } sammlung) { <span class="z-chip"><md-icon>folder</md-icon>@sammlung</span> }
+                            @foreach (var t in a.Tags) { <span class="z-chip">#@t</span> }
+                            @if (luecken > 0) { <span class="z-chip">@(luecken == 1 ? "1 Platzhalter" : $"{luecken} Platzhalter")</span> }
+                        </div>
+                        <div class="kachel-knoepfe">
+                            <KopierKnopf Id="x.Id" />
+                            <md-icon-button title="Bearbeiten" @onclick='() => Nav.NavigateTo($"snippets/{x.Id}")'><md-icon>edit</md-icon></md-icon-button>
+                        </div>
+                    </article>
+                }
+            </div>
+            @if (treffer.Count > anzahl) { <md-text-button @onclick="() => anzahl += 60">Mehr anzeigen (@(treffer.Count - anzahl))</md-text-button> }
+        </div>
+    </div>
+
+    if (importieren)
+    {
+        <ImportDialog Schliessen="() => importieren = false" />
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "sammlung")] public int? SammlungId { get; set; }
+    [SupplyParameterFromQuery(Name = "sprache")] public int? SpracheId { get; set; }
+    [SupplyParameterFromQuery(Name = "tag")] public string[]? TagWerte { get; set; }
+    [SupplyParameterFromQuery(Name = "fav")] public bool? Fav { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+
+    private string[] Tag => TagWerte ?? [];
+    private bool importieren;
+    private string? neueSammlung;
+    private int anzahl = 60;
+
+    private RenderFragment Filterzeile(string symbol, string name, int menge, bool an, Action klick) =>
+        @<button type="button" class="filter-zeile @(an ? "an" : null)" aria-pressed="@(an ? "true" : "false")" @onclick="klick">
+            <md-icon>@symbol</md-icon><span>@name</span><small>@menge</small>
+        </button>;
+
+    private void Setze(string name, object? wert)
+    {
+        var werte = new Dictionary<string, object?> { [name] = wert switch { bool x => (bool?)x, int i => (int?)i, _ => wert } };
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(werte));
+    }
+
+    private void TagUmschalten(string tag)
+    {
+        var neu = Tag.Contains(tag, StringComparer.OrdinalIgnoreCase)
+            ? Tag.Where(t => !t.Equals(tag, StringComparison.OrdinalIgnoreCase)).ToArray()
+            : [.. Tag, tag];
+        Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["tag"] = neu }));
+    }
+
+    private string ExportAdresse()
+    {
+        var i = Nav.Uri.IndexOf('?');
+        return "api/snippets/export" + (i < 0 ? "" : Nav.Uri[i..]);
+    }
+
+    private void Neu()
+    {
+        Entwurf.Inhalt = null;
+        Nav.NavigateTo("snippets/neu");
+    }
+
+    private async Task AusZwischenablage()
+    {
+        Fehler = null;
+        var text = await JS.InvokeAsync<string?>("schreibtisch.lesen", Service.MaxZeichen);
+        if (string.IsNullOrEmpty(text)) { Fehler = "Die Zwischenablage ist leer oder darf nicht gelesen werden."; return; }
+        Entwurf.Inhalt = text;
+        Nav.NavigateTo("snippets/neu");
+    }
+
+    private Task Ansicht(bool alsListe)
+    {
+        var o = Bestand!.Optionen;
+        o.AlsListe = alsListe;
+        return Verwaltung.OptionenSpeichernAsync(o);
+    }
+
+    private async Task SammlungAnlegen()
+    {
+        if (await Versuche(() => Service.SammlungSpeichernAsync(new() { Name = neueSammlung ?? "", Sortierung = Bestand!.Sammlungen.Count + 1 })))
+            neueSammlung = null;
+    }
+}
