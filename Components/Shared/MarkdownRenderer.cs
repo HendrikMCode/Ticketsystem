@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 
-namespace Ticketsystem.Components.Shared;
+namespace Schreibtisch.Components.Shared;
 
 /// <summary>
 /// Schlanker, sicherer Markdown-Renderer für Beschreibungen und Schritte.

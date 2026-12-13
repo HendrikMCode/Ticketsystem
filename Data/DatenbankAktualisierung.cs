@@ -1,8 +1,8 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using Ticketsystem.Models;
+using Schreibtisch.Models;
 
-namespace Ticketsystem.Data;
+namespace Schreibtisch.Data;
 
 /// <summary>
 /// Bringt eine bestehende Datenbank auf den aktuellen Stand, ohne Daten zu verlieren.

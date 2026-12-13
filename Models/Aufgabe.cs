@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 /// <summary>Ein Task zu einem Ticket – wie die Tasks unter einem Work Item in Azure DevOps.</summary>
 public class Aufgabe

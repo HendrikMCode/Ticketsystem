@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 /// <summary>Nach welchem Datum eines Tickets gefiltert wird.</summary>
 public enum DatumsFeld

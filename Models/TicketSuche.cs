@@ -1,4 +1,4 @@
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 /// <summary>Gemeinsame Volltextsuche für Übersicht, Board und Taskboard.</summary>
 public static class TicketSuche

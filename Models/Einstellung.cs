@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 /// <summary>Gespeicherte Benutzereinstellung, z. B. die zuletzt gewählten Filter der Übersicht.</summary>
 public class Einstellung

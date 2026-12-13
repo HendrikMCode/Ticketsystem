@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 /// <summary>Ein Bild (z. B. Screenshot) in der Beschreibung oder einem Schritt. Im Text steht es als ![Name](bilder/ID).</summary>
 public class Bild

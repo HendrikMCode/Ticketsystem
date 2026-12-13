@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
-using Ticketsystem.Data;
-using Ticketsystem.Models;
+using Schreibtisch.Data;
+using Schreibtisch.Models;
 
-namespace Ticketsystem.Services;
+namespace Schreibtisch.Services;
 
 public class TicketService(IDbContextFactory<TicketDbContext> factory) : ITicketService
 {

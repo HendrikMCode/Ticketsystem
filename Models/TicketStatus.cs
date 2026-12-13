@@ -1,4 +1,4 @@
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 public enum TicketStatus
 {

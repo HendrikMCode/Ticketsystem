@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 public class Ticket
 {

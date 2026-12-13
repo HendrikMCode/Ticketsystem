@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 /// <summary>Eine datierte Notiz zu einem Ticket („an Tag X ist Folgendes passiert“).</summary>
 public class Schritt

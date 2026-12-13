@@ -2,9 +2,9 @@ using System.Diagnostics;
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using Ticketsystem.Components;
-using Ticketsystem.Data;
-using Ticketsystem.Services;
+using Schreibtisch.Components;
+using Schreibtisch.Data;
+using Schreibtisch.Services;
 
 var kultur = new CultureInfo("de-DE");
 CultureInfo.DefaultThreadCurrentCulture = kultur;
@@ -83,7 +83,7 @@ if (app.Configuration.GetValue("BrowserOeffnen", true))
         var url = app.Urls.FirstOrDefault() ?? "http://localhost:5080";
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         catch { /* kein Browser verfügbar – egal */ }
-        Console.WriteLine($"\n  Ticketsystem läuft auf {url}  (Beenden mit Strg+C)\n  Datenbank: {dbPfad}\n");
+        Console.WriteLine($"\n  Schreibtisch läuft auf {url}  (Beenden mit Strg+C)\n  Datenbank: {dbPfad}\n");
     });
 }
 

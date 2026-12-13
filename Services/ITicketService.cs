@@ -1,6 +1,6 @@
-using Ticketsystem.Models;
+using Schreibtisch.Models;
 
-namespace Ticketsystem.Services;
+namespace Schreibtisch.Services;
 
 /// <summary>Vorschläge aus bisherigen Eingaben. Ansprechpartner, Mandant und Umfeld kommen aus den Auswahllisten.</summary>
 public record Vorschlaege(IReadOnlyList<string> WartetAuf);

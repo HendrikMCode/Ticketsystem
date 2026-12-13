@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Ticketsystem.Models;
+using Schreibtisch.Models;
 
-namespace Ticketsystem.Data;
+namespace Schreibtisch.Data;
 
 public class TicketDbContext(DbContextOptions<TicketDbContext> options) : DbContext(options)
 {

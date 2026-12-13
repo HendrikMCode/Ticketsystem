@@ -1,8 +1,8 @@
 services:
-  ticketsystem:
+  schreibtisch:
     build: .
-    image: ticketsystem:latest
-    container_name: ticketsystem
+    image: schreibtisch:latest
+    container_name: schreibtisch
     restart: unless-stopped          # startet automatisch mit Rancher/Docker
     ports:
       - "127.0.0.1:5080:8080"        # erreichbar unter http://localhost:5080 (nur von deinem Rechner)

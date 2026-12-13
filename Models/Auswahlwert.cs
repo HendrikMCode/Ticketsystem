@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Ticketsystem.Models;
+namespace Schreibtisch.Models;
 
 /// <summary>Felder im Ticket, deren Werte aus einer festen Auswahl (Einstellungen) kommen.</summary>
 public enum AuswahlFeld

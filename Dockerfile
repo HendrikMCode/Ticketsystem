@@ -25,4 +25,4 @@ USER $APP_UID
 
 COPY --from=build /app/publish .
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "Ticketsystem.dll"]
+ENTRYPOINT ["dotnet", "Schreibtisch.dll"]

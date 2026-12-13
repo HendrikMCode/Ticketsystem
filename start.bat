@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title Ticketsystem
+title Schreibtisch
 cd /d "%~dp0"
 
 where dotnet >nul 2>nul
@@ -15,8 +15,8 @@ if errorlevel 1 (
 )
 
 echo.
-echo  Ticketsystem wird gestartet ...  (beim ersten Mal dauert es etwas)
+echo  Schreibtisch wird gestartet ...  (beim ersten Mal dauert es etwas)
 echo  Der Browser oeffnet sich automatisch. Zum Beenden dieses Fenster schliessen.
 echo.
-dotnet run -c Release --launch-profile Ticketsystem
+dotnet run -c Release --launch-profile Schreibtisch
 if errorlevel 1 pause
