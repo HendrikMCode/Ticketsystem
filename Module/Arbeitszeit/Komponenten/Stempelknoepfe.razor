@@ -1,0 +1,57 @@
+@* Ort-Umschalter und Knöpfe – auf der Heute-Seite und in der Startkachel. *@
+@inject ZeiterfassungService Service
+
+@{ var offen = Stand.Offen; var aktuell = offen?.OrtId ?? ort ?? Stand.Optionen.StandardOrtId; }
+@if (offen is not { Art: ZeitArt.Pause })
+{
+    <div class="segmente" role="group" aria-label="Ort">
+        @foreach (var o in Stand.AktiveOrte)
+        {
+            var eintrag = o;
+            <button type="button" class="segment @(eintrag.Id == aktuell ? "an" : null)" aria-pressed="@(eintrag.Id == aktuell ? "true" : "false")"
+                    @onclick="() => OrtWaehlen(eintrag.Id)">
+                <md-icon>@eintrag.Symbol</md-icon>@eintrag.Name
+            </button>
+        }
+    </div>
+}
+<div class="kachel-knoepfe">
+    @if (offen is null)
+    {
+        <md-filled-button @onclick="() => Tun(() => Service.KommenAsync(Gewaehlt))"><md-icon slot="icon">login</md-icon>Kommen</md-filled-button>
+    }
+    else if (offen.Art == ZeitArt.Pause)
+    {
+        <md-filled-button @onclick="() => Tun(Service.PauseBeendenAsync)"><md-icon slot="icon">play_arrow</md-icon>Pause beenden</md-filled-button>
+        <md-outlined-button @onclick="() => Tun(Service.GehenAsync)"><md-icon slot="icon">logout</md-icon>Gehen</md-outlined-button>
+    }
+    else
+    {
+        <md-outlined-button @onclick="() => Tun(Service.PauseStartenAsync)"><md-icon slot="icon">pause</md-icon>Pause starten</md-outlined-button>
+        <md-filled-button @onclick="() => Tun(Service.GehenAsync)"><md-icon slot="icon">logout</md-icon>Gehen</md-filled-button>
+    }
+</div>
+@if (fehler is not null) { <div class="val">@fehler</div> }
+
+@code {
+    [Parameter, EditorRequired] public ZeitStand Stand { get; set; } = default!;
+    private int? ort;
+    private string? fehler;
+
+    private int Gewaehlt => ort is { } id && Stand.AktiveOrte.Any(o => o.Id == id) ? id
+        : Stand.AktiveOrte.Any(o => o.Id == Stand.Optionen.StandardOrtId) ? Stand.Optionen.StandardOrtId
+        : Stand.AktiveOrte.First().Id;
+
+    private async Task OrtWaehlen(int id)
+    {
+        ort = id;
+        if (Stand.Offen is { Art: ZeitArt.Arbeit } a && a.OrtId != id) await Tun(() => Service.OrtWechselnAsync(id));
+    }
+
+    private async Task Tun(Func<Task> aktion)
+    {
+        fehler = null;
+        try { await aktion(); }
+        catch (InvalidOperationException ex) { fehler = ex.Message; }
+    }
+}

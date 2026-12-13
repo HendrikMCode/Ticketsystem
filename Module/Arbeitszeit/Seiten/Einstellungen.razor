@@ -1,0 +1,295 @@
+@page "/arbeitszeit/einstellungen"
+@inherits ZeitSeite
+@inject EinstellungsService Verwaltung
+
+<PageTitle>Einstellungen – Arbeitszeit</PageTitle>
+
+<div class="list-head">
+    <div>
+        <h1 class="headline">Einstellungen</h1>
+        <p class="supporting">Änderungen an Bundesland, Arten, Startdatum oder Pausenabzug wirken auch auf vergangene Salden. Nur das Soll ist über „Gültig ab“ geschützt.</p>
+    </div>
+</div>
+
+@if (Fehler is not null) { <div class="banner error"><md-icon>warning</md-icon><span>@Fehler</span></div> }
+
+@if (Stand is { } s && o is not null)
+{
+    <div class="einstellungen-grid">
+        <section class="pane tonal">
+            <h2 class="pane-title">Soll</h2>
+            @foreach (var m in s.Modelle)
+            {
+                var modell = m;
+                <div class="kachel-zeile">
+                    <span class="kachel-text">ab @modell.GueltigAb.ToString("dd.MM.yyyy"): @((modell.WochenSollMinuten / 60.0).ToString("0.##")) h, @string.Join(" ", Wochentage.Where(w => (modell.ArbeitstageMaske & 1 << (int)w) != 0).Select(Kurz))</span>
+                    <md-icon-button title="Löschen" @onclick="() => Versuche(() => Verwaltung.ModellLoeschenAsync(modell.Id))"><md-icon>delete</md-icon></md-icon-button>
+                </div>
+            }
+            <div class="feld-reihe">
+                <label class="feld">Gültig ab<input type="date" @bind="gueltigAb" /></label>
+                <label class="feld">Wochenstunden<input type="text" @bind="wochenstunden" /></label>
+            </div>
+            <div class="feld-reihe">
+                @foreach (var w in Wochentage)
+                {
+                    var tag = w;
+                    <label class="feld">@Kurz(tag)
+                        <input type="checkbox" checked="@arbeitstage.Contains(tag)" @onchange="e => Arbeitstag(tag, (bool)e.Value!)" />
+                        <input type="text" class="schmal" placeholder="auto" title="Eigenes Tagessoll (h:mm)" @bind="tagesSoll[(int)tag]" />
+                    </label>
+                }
+            </div>
+            <md-outlined-button @onclick="ModellSpeichern">Soll speichern</md-outlined-button>
+        </section>
+
+        <section class="pane tonal">
+            <h2 class="pane-title">Konto, Quote und Erfassung</h2>
+            <div class="feld-reihe">
+                <label class="feld">Startdatum<input type="date" @bind="o.Startdatum" /></label>
+                <label class="feld">Startsaldo (h:mm)<input type="text" @bind="startsaldo" /></label>
+            </div>
+            <label class="feld">Heutiger Tag im Gesamtsaldo
+                <select @bind="o.KontoLaufend"><option value="False">erst nach „Gehen“ bzw. ab morgen</option><option value="True">laufend</option></select>
+            </label>
+            <div class="feld-reihe">
+                <label class="feld">Quote: Arbeitstage<input type="number" min="1" @bind="o.QuoteFenster" /></label>
+                <label class="feld">Wochenstart
+                    <select @bind="o.Wochenstart"><option value="@DayOfWeek.Monday">Montag</option><option value="@DayOfWeek.Sunday">Sonntag</option></select>
+                </label>
+                <label class="feld">Standard-Ort
+                    <select @bind="o.StandardOrtId">@foreach (var ort in s.AktiveOrte) { <option value="@ort.Id">@ort.Name</option> }</select>
+                </label>
+                <label class="feld">Anzeige runden
+                    <select @bind="o.RundungSekunden"><option value="1">Sekunde</option><option value="60">Minute</option><option value="300">5 Minuten</option></select>
+                </label>
+            </div>
+            <label class="feld zeile"><input type="checkbox" @bind="o.RundenBeimErfassen" /> Auch beim Stempeln runden</label>
+            <label class="feld zeile"><input type="checkbox" @bind="o.Pausenabzug" /> Pause automatisch abziehen, wenn keine erfasst wurde</label>
+            <div class="feld-reihe">
+                <label class="feld">ab Stunden<input type="number" @bind="o.PauseAbStunden" /></label>
+                <label class="feld">Minuten<input type="number" @bind="o.PauseMinuten" /></label>
+                <label class="feld">ab Stunden<input type="number" @bind="o.LangePauseAbStunden" /></label>
+                <label class="feld">Minuten<input type="number" @bind="o.LangePauseMinuten" /></label>
+            </div>
+            <h3 class="kachel-unter">Hinweise (Richtwerte nach Arbeitszeitgesetz, keine Rechtsberatung)</h3>
+            <label class="feld zeile"><input type="checkbox" @bind="o.HinweisPause" /> Pause fehlt</label>
+            <label class="feld zeile"><input type="checkbox" @bind="o.HinweisTagLang" /> Tag länger als <input type="number" class="schmal" @bind="o.MaxStundenProTag" /> Stunden</label>
+            <label class="feld zeile"><input type="checkbox" @bind="o.HinweisRuhezeit" /> Ruhezeit unter <input type="number" class="schmal" @bind="o.RuhezeitStunden" /> Stunden</label>
+            <label class="feld zeile"><input type="checkbox" @bind="o.HinweisFehlenderTag" /> Arbeitstag ohne Eintrag</label>
+            <div class="kachel-knoepfe">
+                <md-filled-button @onclick="Speichern">Speichern</md-filled-button>
+                <md-text-button @onclick="OptionenZuruecksetzen">Auf Standard zurücksetzen</md-text-button>
+                @if (gespeichert) { <span class="meta">Gespeichert</span> }
+            </div>
+        </section>
+
+        <section class="pane tonal">
+            <h2 class="pane-title">Orte</h2>
+            @foreach (var ort in orte)
+            {
+                var x = ort;
+                <div class="feld-reihe" @key="x.Id">
+                    <label class="feld">Name<input @bind="x.Name" /></label>
+                    <label class="feld">Farbe<select @bind="x.Farbe">@foreach (var f in Standardwerte.Farben) { <option>@f</option> }</select></label>
+                    <label class="feld">Symbol<input class="schmal" @bind="x.Symbol" /></label>
+                    <label class="feld">Platz<input type="number" class="schmal" @bind="x.Sortierung" /></label>
+                    <label class="feld">Aktiv<input type="checkbox" @bind="x.Aktiv" /></label>
+                    <md-icon-button title="Ort speichern" @onclick="() => Versuche(() => Verwaltung.OrtSpeichernAsync(x))"><md-icon>save</md-icon></md-icon-button>
+                    @if (x.Id != 0) { <md-icon-button title="Entfernen (benutzte Orte werden ausgeblendet)" @onclick="() => Versuche(() => Verwaltung.OrtEntfernenAsync(x.Id))"><md-icon>delete</md-icon></md-icon-button> }
+                </div>
+            }
+            <div class="kachel-knoepfe">
+                <md-outlined-button @onclick='() => orte.Add(new Ort { Name = "Neuer Ort", Symbol = "location_on", Farbe = "gruen", Sortierung = orte.Count + 1 })'>Ort hinzufügen</md-outlined-button>
+                <md-text-button @onclick="() => Versuche(Verwaltung.OrteZuruecksetzenAsync)">Auf Standard zurücksetzen</md-text-button>
+            </div>
+        </section>
+
+        <section class="pane tonal">
+            <h2 class="pane-title">Abwesenheitsarten</h2>
+            @foreach (var art in arten)
+            {
+                var x = art;
+                <div class="feld-reihe" @key="x.Id">
+                    <label class="feld">Name<input @bind="x.Name" /></label>
+                    <label class="feld">Wirkung
+                        <select @bind="x.Wirkung">
+                            <option value="@AbwesenheitsWirkung.Gutschrift">Gutschrift</option>
+                            <option value="@AbwesenheitsWirkung.SollEntfaellt">Soll entfällt</option>
+                            <option value="@AbwesenheitsWirkung.NurMarkierung">Nur Markierung</option>
+                        </select>
+                    </label>
+                    <label class="feld">Urlaub<input type="checkbox" @bind="x.ZaehltAlsUrlaub" /></label>
+                    <label class="feld">Krank<input type="checkbox" @bind="x.ZaehltAlsKrank" /></label>
+                    <label class="feld">Farbe<select @bind="x.Farbe">@foreach (var f in Standardwerte.Farben) { <option>@f</option> }</select></label>
+                    <label class="feld">Symbol<input class="schmal" @bind="x.Symbol" /></label>
+                    <label class="feld">Aktiv<input type="checkbox" @bind="x.Aktiv" /></label>
+                    <md-icon-button title="Art speichern" @onclick="() => Versuche(() => Verwaltung.ArtSpeichernAsync(x))"><md-icon>save</md-icon></md-icon-button>
+                    @if (x.Id != 0) { <md-icon-button title="Entfernen (benutzte Arten werden ausgeblendet)" @onclick="() => Versuche(() => Verwaltung.ArtEntfernenAsync(x.Id))"><md-icon>delete</md-icon></md-icon-button> }
+                </div>
+            }
+            <div class="kachel-knoepfe">
+                <md-outlined-button @onclick='() => arten.Add(new Abwesenheitsart { Name = "Neue Art", Sortierung = arten.Count + 1 })'>Art hinzufügen</md-outlined-button>
+                <md-text-button @onclick="() => Versuche(Verwaltung.ArtenZuruecksetzenAsync)">Auf Standard zurücksetzen</md-text-button>
+            </div>
+        </section>
+
+        <section class="pane tonal">
+            <h2 class="pane-title">Feiertage und freie Tage</h2>
+            <label class="feld">Bundesland
+                <select value="@s.Optionen.Bundesland" @onchange="BundeslandSetzen">
+                    <option value="">nur bundesweite</option>
+                    @foreach (var (kuerzel, name) in FeiertagsRechner.Bundeslaender) { <option value="@kuerzel">@name</option> }
+                </select>
+            </label>
+            <div class="feld-reihe">
+                @foreach (var f in FeiertagsRechner.Feiertage(s.Heute.Year, s.Optionen.Bundesland))
+                {
+                    var feiertag = f;
+                    var an = !s.Deaktiviert.Any(d => d.Bundesland == s.Optionen.Bundesland && d.Kennung == feiertag.Kennung);
+                    <label class="feld zeile"><input type="checkbox" checked="@an" @onchange="e => Versuche(() => Verwaltung.FeiertagSchaltenAsync(s.Optionen.Bundesland, feiertag.Kennung, (bool)e.Value!))" /> @feiertag.Name</label>
+                }
+            </div>
+            <h3 class="kachel-unter">Eigene freie Tage</h3>
+            @foreach (var t in s.FreieTage)
+            {
+                var tag = t;
+                <div class="kachel-zeile">
+                    <span class="kachel-text">@tag.Datum.ToString(tag.Jaehrlich ? "dd.MM." : "dd.MM.yyyy") @tag.Bezeichnung (@(tag.Halbtage == 2 ? "ganz" : "halb")@(tag.Jaehrlich ? ", jährlich" : ""))</span>
+                    <md-icon-button title="Löschen" @onclick="() => Versuche(() => Verwaltung.FreienTagLoeschenAsync(tag.Id))"><md-icon>delete</md-icon></md-icon-button>
+                </div>
+            }
+            <div class="feld-reihe">
+                <label class="feld">Datum<input type="date" @bind="frei.Datum" /></label>
+                <label class="feld">Bezeichnung<input @bind="frei.Bezeichnung" /></label>
+                <label class="feld">Umfang<select @bind="frei.Halbtage"><option value="2">ganz</option><option value="1">halb</option></select></label>
+                <label class="feld">Jährlich<input type="checkbox" @bind="frei.Jaehrlich" /></label>
+            </div>
+            <md-outlined-button @onclick="FreienTagSpeichern">Freien Tag hinzufügen</md-outlined-button>
+        </section>
+
+        <section class="pane tonal">
+            <h2 class="pane-title">Urlaub</h2>
+            @foreach (var u in s.Urlaubsjahre.OrderBy(u => u.Jahr))
+            {
+                <div class="kachel-zeile"><span>@u.Jahr: @((u.AnspruchHalbtage / 2.0).ToString("0.#")) Tage Anspruch, @((u.UebertragHalbtage / 2.0).ToString("0.#")) Übertrag</span></div>
+            }
+            <div class="feld-reihe">
+                <label class="feld">Jahr<input type="number" value="@jahr" @onchange="e => JahrWaehlen(s, e.Value?.ToString())" /></label>
+                <label class="feld">Anspruch (Tage)<input type="number" step="0.5" @bind="anspruch" /></label>
+                <label class="feld">Übertrag (Tage)<input type="number" step="0.5" @bind="uebertrag" /></label>
+            </div>
+            <md-outlined-button @onclick="() => Versuche(() => Verwaltung.UrlaubsjahrSpeichernAsync(new() { Jahr = jahr, AnspruchHalbtage = (int)Math.Round(anspruch * 2), UebertragHalbtage = (int)Math.Round(uebertrag * 2) }))">Urlaubsjahr speichern</md-outlined-button>
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly DayOfWeek[] Wochentage =
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday];
+
+    private Optionen? o;
+    private List<Ort> orte = [];
+    private List<Abwesenheitsart> arten = [];
+    private string startsaldo = "", wochenstunden = "40";
+    private DateOnly gueltigAb = DateOnly.FromDateTime(DateTime.Today);
+    private readonly HashSet<DayOfWeek> arbeitstage = new(Wochentage.Take(5));
+    private readonly string?[] tagesSoll = new string?[7];
+    private FreierTag frei = new() { Datum = DateOnly.FromDateTime(DateTime.Today) };
+    private int jahr = DateTime.Today.Year;
+    private double anspruch, uebertrag;
+    private bool gespeichert, formularGeladen;
+
+    // Kein Neuladen im Takt – sonst gingen ungespeicherte Eingaben verloren
+    protected override TimeSpan Takt => Timeout.InfiniteTimeSpan;
+
+    protected override async Task Laden()
+    {
+        await base.Laden();
+        var s = Stand!;
+        orte = s.Orte.ToList();
+        arten = s.Arten.ToList();
+        if (formularGeladen) return;
+        formularGeladen = true;
+        o = s.Optionen;
+        var m = o.StartsaldoMinuten;
+        startsaldo = (m < 0 ? "-" : "") + $"{Math.Abs(m) / 60}:{Math.Abs(m) % 60:00}";
+        JahrWaehlen(s, s.Heute.Year.ToString());
+        if (s.Modelle.LastOrDefault() is { } letztes)
+        {
+            wochenstunden = (letztes.WochenSollMinuten / 60.0).ToString("0.##");
+            arbeitstage.Clear();
+            arbeitstage.UnionWith(Wochentage.Where(w => (letztes.ArbeitstageMaske & 1 << (int)w) != 0));
+        }
+    }
+
+    private static string Kurz(DayOfWeek w) => CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName(w);
+    private void Arbeitstag(DayOfWeek w, bool an) { if (an) arbeitstage.Add(w); else arbeitstage.Remove(w); }
+
+    private async Task Speichern()
+    {
+        gespeichert = false;
+        if (Format.Minuten(startsaldo) is not { } minuten) { Fehler = "Startsaldo bitte als h:mm eingeben."; return; }
+        o!.StartsaldoMinuten = minuten;
+        o.QuoteFenster = Math.Max(1, o.QuoteFenster);
+        o.Bundesland = Stand!.Optionen.Bundesland;
+        gespeichert = await Versuche(() => Verwaltung.OptionenSpeichernAsync(o));
+    }
+
+    private async Task OptionenZuruecksetzen()
+    {
+        // Startdatum, Startsaldo, Bundesland und Standard-Ort sind persönliche Angaben und bleiben
+        var alt = Stand!.Optionen;
+        var neu = new Optionen { Startdatum = alt.Startdatum, StartsaldoMinuten = alt.StartsaldoMinuten, Bundesland = alt.Bundesland, StandardOrtId = alt.StandardOrtId };
+        if (await Versuche(() => Verwaltung.OptionenSpeichernAsync(neu))) o = neu;
+    }
+
+    private async Task BundeslandSetzen(ChangeEventArgs e)
+    {
+        var werte = Stand!.Optionen;
+        werte.Bundesland = e.Value?.ToString() ?? "";
+        await Versuche(() => Verwaltung.OptionenSpeichernAsync(werte));
+        o!.Bundesland = werte.Bundesland;
+    }
+
+    private async Task ModellSpeichern()
+    {
+        if (Format.Minuten(wochenstunden) is not { } soll) { Fehler = "Wochenstunden bitte als Zahl oder h:mm eingeben."; return; }
+        var eigene = Enumerable.Range(0, 7).Select(i => Format.Minuten(tagesSoll[i])).ToList();
+        var modell = new ZeitModell
+        {
+            GueltigAb = gueltigAb,
+            WochenSollMinuten = soll,
+            ArbeitstageMaske = arbeitstage.Aggregate(0, (m, w) => m | 1 << (int)w),
+        };
+        if (eigene.Any(x => x is not null))
+        {
+            // Tage ohne Eingabe bekommen den Durchschnitt; die Wochensumme ergibt sich aus den Tagen
+            var werte = Enumerable.Range(0, 7)
+                .Select(i => arbeitstage.Contains((DayOfWeek)i) ? eigene[i] ?? soll / Math.Max(1, arbeitstage.Count) : 0).ToList();
+            modell.TagesSollJeWochentag = string.Join(",", werte);
+            modell.WochenSollMinuten = werte.Sum();
+        }
+        await Versuche(() => Verwaltung.ModellSpeichernAsync(modell));
+    }
+
+    private async Task FreienTagSpeichern()
+    {
+        if (await Versuche(() => Verwaltung.FreienTagSpeichernAsync(frei)))
+            frei = new() { Datum = DateOnly.FromDateTime(DateTime.Today) };
+    }
+
+    // Vorschlag für ein neues Jahr: Anspruch des Vorjahres, Übertrag = Rest des Vorjahres
+    private void JahrWaehlen(ZeitStand s, string? text)
+    {
+        if (!int.TryParse(text, out var j) || j is < 2000 or > 2100) return;
+        jahr = j;
+        if (s.Urlaubsjahre.FirstOrDefault(u => u.Jahr == j) is { } vorhanden)
+            (anspruch, uebertrag) = (vorhanden.AnspruchHalbtage / 2.0, vorhanden.UebertragHalbtage / 2.0);
+        else
+        {
+            anspruch = (s.Urlaubsjahre.FirstOrDefault(u => u.Jahr == j - 1)?.AnspruchHalbtage ?? 0) / 2.0;
+            uebertrag = Math.Max(0, s.Urlaubskonto(j - 1).Rest);
+        }
+    }
+}

@@ -1,0 +1,18 @@
+@inherits ZeitSeite
+
+@if (Stand?.Offen is { } offen)
+{
+    var t = Stand.Tag(Stand.Heute);
+    <a class="widget" href="arbeitszeit">
+        @if (offen.Art == ZeitArt.Pause)
+        {
+            <strong>Pause seit @offen.Beginn.ToString("HH:mm")</strong>
+            <small>@Dauer(t.Netto) h gearbeitet</small>
+        }
+        else
+        {
+            <strong>Arbeitet seit @offen.Beginn.ToString("HH:mm")</strong>
+            <small>@Dauer(t.Netto) h · @Stand.OrtVon(offen.OrtId).Name</small>
+        }
+    </a>
+}

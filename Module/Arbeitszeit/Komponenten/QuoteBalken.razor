@@ -1,0 +1,23 @@
+<div class="quote">
+    @if (Titel is not null) { <div class="quote-titel">@Titel <small>@(Quote.Arbeitstage == 1 ? "1 Arbeitstag" : $"{Quote.Arbeitstage} Arbeitstage")</small></div> }
+    <div class="quote-balken" role="img" aria-label="@string.Join(", ", Quote.Anteile.Select(a => $"{Stand.OrtVon(a.OrtId).Name} {a.Prozent} %"))">
+        @foreach (var a in Quote.Anteile)
+        {
+            <span class="farbe-@Stand.OrtVon(a.OrtId).Farbe" style="flex-grow:@a.Prozent"></span>
+        }
+    </div>
+    <div class="quote-legende">
+        @foreach (var a in Quote.Anteile)
+        {
+            var o = Stand.OrtVon(a.OrtId);
+            <span class="z-chip farbe-@o.Farbe"><md-icon>@o.Symbol</md-icon>@o.Name @a.Prozent % · @a.Tage.ToString("0.#") T · @Format.Dauer(a.Zeit) h</span>
+        }
+        @if (Quote.Arbeitstage == 0) { <span class="meta">Noch keine Arbeit erfasst.</span> }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ZeitStand Stand { get; set; } = default!;
+    [Parameter, EditorRequired] public Quote Quote { get; set; } = default!;
+    [Parameter] public string? Titel { get; set; }
+}

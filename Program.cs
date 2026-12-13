@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Schreibtisch.Kern;
 using Schreibtisch.Kern.Modul;
+using Schreibtisch.Module.Arbeitszeit;
 using Schreibtisch.Module.Tickets;
 
 var kultur = new CultureInfo("de-DE");
@@ -23,6 +24,7 @@ builder.Services.AddDataProtection()
 
 // ── Module (abschaltbar über "Module:<Name>:Aktiv") ────────────────────
 builder.Services.AddModul<TicketsModul>(builder.Configuration);
+builder.Services.AddModul<ArbeitszeitModul>(builder.Configuration);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

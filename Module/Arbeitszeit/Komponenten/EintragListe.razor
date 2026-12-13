@@ -1,0 +1,61 @@
+@* Einträge eines Tages mit Bearbeiten, Löschen (mit Rückfrage) und Nachtragen. *@
+@inject ZeiterfassungService Service
+
+@{ var tag = Stand.Tag(Datum); }
+<table class="z-tabelle">
+    <tbody>
+        @foreach (var e in tag.Eintraege)
+        {
+            var eintrag = e;
+            var o = eintrag.Art == ZeitArt.Arbeit ? Stand.OrtVon(eintrag.OrtId) : null;
+            <tr @key="eintrag.Id">
+                <td>@eintrag.Beginn.ToString("HH:mm") – @(eintrag.Ende?.ToString("HH:mm") ?? "läuft")</td>
+                <td>
+                    @if (o is null) { <OrtChip /> } else { <OrtChip Farbe="@o.Farbe" Symbol="@o.Symbol" Text="@o.Name" /> }
+                </td>
+                <td class="zahl">@Format.Dauer(Stand.Dauer(eintrag), Stand.Optionen.RundungSekunden)</td>
+                <td class="meta">@eintrag.Notiz</td>
+                <td class="knoepfe">
+                    @if (loeschen == eintrag.Id)
+                    {
+                        <md-text-button @onclick="() => loeschen = 0">Abbrechen</md-text-button>
+                        <md-filled-button class="danger" @onclick="() => Loeschen(eintrag.Id)">Löschen</md-filled-button>
+                    }
+                    else
+                    {
+                        <md-icon-button title="Bearbeiten" @onclick="() => Oeffnen(eintrag)"><md-icon>edit</md-icon></md-icon-button>
+                        <md-icon-button title="Löschen" @onclick="() => loeschen = eintrag.Id"><md-icon>delete</md-icon></md-icon-button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (tag.Eintraege.Count == 0) { <p class="meta">Keine Einträge.</p> }
+<md-text-button @onclick="() => Oeffnen(null)"><md-icon slot="icon">add</md-icon>Eintrag nachtragen</md-text-button>
+
+@if (offen)
+{
+    <EintragDialog Stand="Stand" Eintrag="bearbeiten" Datum="Datum" Fertig="() => offen = false" />
+}
+
+@code {
+    [Parameter, EditorRequired] public ZeitStand Stand { get; set; } = default!;
+    [Parameter] public DateOnly Datum { get; set; }
+
+    private bool offen;
+    private Zeiteintrag? bearbeiten;
+    private int loeschen;
+
+    public void Oeffnen(Zeiteintrag? e)
+    {
+        bearbeiten = e;
+        offen = true;
+    }
+
+    private async Task Loeschen(int id)
+    {
+        loeschen = 0;
+        await Service.EintragLoeschenAsync(id);
+    }
+}

@@ -1,0 +1,21 @@
+@* Einfacher Dialog: Titel, Inhalt, Abbrechen und Speichern. *@
+<div class="dialog-scrim">
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="@Titel">
+        <h2 class="pane-title">@Titel</h2>
+        @ChildContent
+        @if (Fehler is not null) { <div class="val">@Fehler</div> }
+        <div class="dialog-knoepfe">
+            <md-text-button type="button" @onclick="Abbrechen">Abbrechen</md-text-button>
+            <md-filled-button type="button" @onclick="Speichern">@Knopf</md-filled-button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Titel { get; set; } = "";
+    [Parameter] public string Knopf { get; set; } = "Speichern";
+    [Parameter] public string? Fehler { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback Abbrechen { get; set; }
+    [Parameter] public EventCallback Speichern { get; set; }
+}

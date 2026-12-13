@@ -1,0 +1,142 @@
+@page "/arbeitszeit/auswertung"
+@inherits ZeitSeite
+
+<PageTitle>Auswertung – Arbeitszeit</PageTitle>
+
+@if (Stand is { } s)
+{
+    var (von, bis) = Zeitraum(s);
+    var tage = s.Tage(von, bis);
+    var gezaehlt = tage.Where(t => t.Datum >= s.Optionen.Startdatum && t.Datum <= s.AbgeschlossenBis).ToList();
+    var mitArbeit = tage.Where(t => t.Netto > TimeSpan.Zero).ToList();
+
+    <div class="list-head">
+        <div>
+            <h1 class="headline">Auswertung</h1>
+            <p class="supporting">@von.ToString("dd.MM.yyyy") – @bis.ToString("dd.MM.yyyy")</p>
+        </div>
+        <div class="segmente">
+            @foreach (var (wert, text) in new[] { ("woche", "Woche"), ("monat", "Monat"), ("jahr", "Jahr"), ("frei", "Zeitraum") })
+            {
+                <button type="button" class="segment @(art == wert ? "an" : null)" @onclick="() => art = wert">@text</button>
+            }
+        </div>
+    </div>
+    @if (art == "frei")
+    {
+        <div class="feld-reihe">
+            <label class="feld">Von<input type="date" @bind="freiVon" /></label>
+            <label class="feld">Bis<input type="date" @bind="freiBis" /></label>
+        </div>
+    }
+
+    <div class="kennzahlen">
+        <div class="kennzahl"><strong>@Dauer(Summe(gezaehlt.Select(t => t.Ist)))</strong><span>Ist-Stunden (abgeschlossene Tage)</span></div>
+        <div class="kennzahl"><strong>@Dauer(Summe(gezaehlt.Select(t => t.Soll)))</strong><span>Soll · @gezaehlt.Count(t => t.Soll > TimeSpan.Zero) Arbeitstage</span></div>
+        <div class="kennzahl"><strong class="@Klasse(s.Saldo(von, bis))">@Saldo(s.Saldo(von, bis))</strong><span>Saldo im Zeitraum</span></div>
+        <a class="kennzahl" href="arbeitszeit/konto"><strong class="@Klasse(s.Konto().Gesamt)">@Saldo(s.Konto().Gesamt)</strong><span>Überstundenkonto (inkl. Korrekturen)</span></a>
+    </div>
+
+    <section class="pane tonal">
+        <h2 class="pane-title">Stunden je Woche</h2>
+        @{
+            var wochen = tage.GroupBy(t => s.Wochenanfang(t.Datum)).Select(g => (Start: g.Key, Tage: g.ToList())).ToList();
+            var max = Math.Max(1, wochen.Max(w => Math.Max(Summe(w.Tage.Select(t => t.Netto)).TotalHours, Summe(w.Tage.Select(t => t.Soll)).TotalHours)));
+        }
+        <div class="saeulen">
+            @foreach (var w in wochen)
+            {
+                var summe = Summe(w.Tage.Select(t => t.Netto));
+                var soll = Summe(w.Tage.Select(t => t.Soll));
+                var quote = ZeitStand.QuoteAus(w.Tage);
+                <div class="saeule">
+                    <small>@Dauer(summe)</small>
+                    <div class="saeule-spur">
+                        <span class="soll-linie" style="bottom:@Prozent(soll.TotalHours / max)" title="Soll @Dauer(soll)"></span>
+                        @foreach (var a in quote.Anteile)
+                        {
+                            var o = s.OrtVon(a.OrtId);
+                            <span class="stueck farbe-@o.Farbe" style="height:@Prozent(a.Zeit.TotalHours / max)" title="@o.Name @Dauer(a.Zeit)"></span>
+                        }
+                    </div>
+                    <small>@w.Start.ToString("dd.MM.")</small>
+                    <small class="meta">@string.Join(" ", quote.Anteile.Select(a => $"{s.OrtVon(a.OrtId).Name[..1]} {a.Tage:0.#}"))</small>
+                </div>
+            }
+        </div>
+        <p class="meta">Gestrichelte Linie: Wochensoll. Unter jeder Säule die Tage je Ort.</p>
+    </section>
+
+    <section class="pane tonal">
+        <h2 class="pane-title">Quote</h2>
+        <QuoteBalken Stand="s" Titel="Diese Woche" Quote="s.Quote(s.Wochenanfang(s.Heute), s.Wochenanfang(s.Heute).AddDays(6))" />
+        <QuoteBalken Stand="s" Titel="@($"Letzte {s.Optionen.QuoteFenster} Arbeitstage")" Quote="s.QuoteLetzteArbeitstage()" />
+        <QuoteBalken Stand="s" Titel="Gewählter Zeitraum" Quote="ZeitStand.QuoteAus(tage)" />
+        <p class="meta">Gezählt werden Tage mit tatsächlicher Arbeit. Gemischte Tage zählen anteilig nach Stunden.</p>
+    </section>
+
+    <div class="z-grid">
+        <section class="pane tonal">
+            <h2 class="pane-title">Durchschnitt pro Arbeitstag</h2>
+            @if (mitArbeit.Count == 0) { <p class="meta">Keine Daten.</p> }
+            else
+            {
+                <dl class="bilanz">
+                    <dt>Beginn</dt><dd>@Uhrzeit(mitArbeit.Average(t => t.Eintraege.First(e => e.Art == ZeitArt.Arbeit).Beginn.TimeOfDay.TotalMinutes))</dd>
+                    <dt>Ende</dt><dd>@Ende(mitArbeit)</dd>
+                    <dt>Pause</dt><dd>@Dauer(TimeSpan.FromMinutes(mitArbeit.Average(t => t.Pause.TotalMinutes)))</dd>
+                    <dt>Arbeitszeit</dt><dd>@Dauer(TimeSpan.FromMinutes(mitArbeit.Average(t => t.Netto.TotalMinutes)))</dd>
+                </dl>
+            }
+        </section>
+        <section class="pane tonal">
+            <h2 class="pane-title">Abwesenheiten im Zeitraum</h2>
+            <dl class="bilanz">
+                @foreach (var g in tage.SelectMany(t => t.Abwesenheiten).GroupBy(a => a.Art.Name))
+                {
+                    <dt>@g.Key</dt><dd>@((g.Sum(a => a.Eintrag.Halbtage) / 2.0).ToString("0.#")) Tage</dd>
+                }
+            </dl>
+            <h2 class="pane-title">Export (CSV)</h2>
+            <div class="kachel-knoepfe">
+                @foreach (var (was, text) in new[] { ("eintraege", "Einträge"), ("abwesenheiten", "Abwesenheiten"), ("korrekturen", "Korrekturen") })
+                {
+                    <a class="pane-link" href="api/arbeitszeit/export?was=@was&von=@von.ToString("yyyy-MM-dd")&bis=@bis.ToString("yyyy-MM-dd")" download><md-icon>download</md-icon>@text</a>
+                }
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private string art = "monat";
+    private DateOnly freiVon = DateOnly.FromDateTime(DateTime.Today.AddMonths(-3)), freiBis = DateOnly.FromDateTime(DateTime.Today);
+
+    private (DateOnly, DateOnly) Zeitraum(ZeitStand s)
+    {
+        var h = s.Heute;
+        switch (art)
+        {
+            case "woche": return (s.Wochenanfang(h), s.Wochenanfang(h).AddDays(6));
+            case "jahr": return (new(h.Year, 1, 1), new(h.Year, 12, 31));
+            case "frei":
+                // begrenzt, damit eine vertippte Jahreszahl die Seite nicht lahmlegt
+                var von = freiVon < h.AddYears(-10) ? h.AddYears(-10) : freiVon > h.AddYears(2) ? h : freiVon;
+                var bis = freiBis < von ? von : freiBis > von.AddYears(3) ? von.AddYears(3) : freiBis;
+                return (von, bis);
+            default: return (new(h.Year, h.Month, 1), new(h.Year, h.Month, DateTime.DaysInMonth(h.Year, h.Month)));
+        }
+    }
+
+    private static TimeSpan Summe(IEnumerable<TimeSpan> werte) => werte.Aggregate(TimeSpan.Zero, (a, b) => a + b);
+    private static string Prozent(double anteil) => FormattableString.Invariant($"{Math.Clamp(anteil, 0, 1) * 100:0.##}%");
+    private static string Uhrzeit(double minuten) => TimeSpan.FromMinutes(minuten % 1440).ToString(@"hh\:mm");
+
+    private static string Ende(List<Tag> tage)
+    {
+        var werte = tage.Select(t => (t, e: t.Eintraege.LastOrDefault(e => e.Art == ZeitArt.Arbeit && e.Ende is not null)))
+            .Where(x => x.e is not null)
+            .Select(x => (x.e!.Ende!.Value - x.t.Datum.ToDateTime(default)).TotalMinutes).ToList();
+        return werte.Count == 0 ? "–" : Uhrzeit(werte.Average());
+    }
+}

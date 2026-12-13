@@ -7,3 +7,4 @@ Daten/
 Dockerfile
 docker-compose.yml
 .dockerignore
+Tests/

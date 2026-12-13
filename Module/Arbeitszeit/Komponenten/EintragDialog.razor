@@ -1,0 +1,106 @@
+@* Eintrag nachtragen oder ändern. Mit „Ganzer Arbeitstag“ entstehen Arbeit – Pause – Arbeit. *@
+@inject ZeiterfassungService Service
+
+<ZeitDialog Titel="@(Eintrag is null ? "Eintrag nachtragen" : "Eintrag bearbeiten")" Fehler="@fehler" Abbrechen="Fertig" Speichern="Speichern">
+    @if (Eintrag is null)
+    {
+        <label class="feld zeile"><input type="checkbox" @bind="ganzerTag" /> Ganzen Arbeitstag erfassen</label>
+    }
+    <label class="feld">Datum<input type="date" @bind="datum" /></label>
+    <div class="feld-reihe">
+        <label class="feld">Beginn<input type="time" @bind="beginn" /></label>
+        <label class="feld">Ende<input type="time" @bind="ende" /></label>
+        @if (ganzerTag)
+        {
+            <label class="feld">Pause (Min.)<input type="number" min="0" @bind="pause" /></label>
+        }
+    </div>
+    <div class="feld-reihe">
+        @if (!ganzerTag)
+        {
+            <label class="feld">Art
+                <select @bind="art"><option value="@ZeitArt.Arbeit">Arbeit</option><option value="@ZeitArt.Pause">Pause</option></select>
+            </label>
+        }
+        @if (ganzerTag || art == ZeitArt.Arbeit)
+        {
+            <label class="feld">Ort
+                <select @bind="ortId">
+                    @foreach (var o in Stand.Orte.Where(o => o.Aktiv || o.Id == ortId)) { <option value="@o.Id">@o.Name</option> }
+                </select>
+            </label>
+        }
+    </div>
+    <label class="feld">Notiz<input type="text" @bind="notiz" /></label>
+    <p class="meta">Liegt das Ende vor dem Beginn, gilt es für den Folgetag. Leeres Ende = läuft noch.</p>
+</ZeitDialog>
+
+@code {
+    [Parameter, EditorRequired] public ZeitStand Stand { get; set; } = default!;
+    /// <summary>null = neuer Eintrag.</summary>
+    [Parameter] public Zeiteintrag? Eintrag { get; set; }
+    [Parameter] public DateOnly Datum { get; set; }
+    [Parameter] public EventCallback Fertig { get; set; }
+
+    private DateOnly datum;
+    private TimeOnly? beginn, ende;
+    private ZeitArt art;
+    private int ortId, pause = 30;
+    private string? notiz, fehler;
+    private bool ganzerTag;
+
+    protected override void OnInitialized()
+    {
+        datum = Eintrag is null ? Datum : DateOnly.FromDateTime(Eintrag.Beginn);
+        beginn = Eintrag is null ? new TimeOnly(8, 0) : TimeOnly.FromDateTime(Eintrag.Beginn);
+        ende = Eintrag is null ? new TimeOnly(16, 30) : Eintrag.Ende is { } e ? TimeOnly.FromDateTime(e) : null;
+        art = Eintrag?.Art ?? ZeitArt.Arbeit;
+        ortId = Eintrag?.OrtId ?? Stand.Optionen.StandardOrtId;
+        notiz = Eintrag?.Notiz;
+    }
+
+    private async Task Speichern()
+    {
+        fehler = null;
+        if (beginn is not { } b) { fehler = "Der Beginn fehlt."; return; }
+        var von = datum.ToDateTime(b);
+        DateTime? bis = ende is { } e ? datum.AddDays(e < b ? 1 : 0).ToDateTime(e) : null;
+        var text = string.IsNullOrWhiteSpace(notiz) ? null : notiz.Trim();
+        try
+        {
+            if (ganzerTag)
+            {
+                if (bis is null) { fehler = "Für einen ganzen Tag wird das Ende gebraucht."; return; }
+                var minuten = (bis.Value - von).TotalMinutes;
+                if (pause <= 0)
+                    await Service.EintraegeSpeichernAsync(Arbeit(von, bis));
+                else if (pause >= minuten)
+                    fehler = "Die Pause ist länger als der Tag.";
+                else
+                {
+                    var mitte = von.AddMinutes(Math.Floor((minuten - pause) / 2));
+                    await Service.EintraegeSpeichernAsync(Arbeit(von, mitte),
+                        new() { Beginn = mitte, Ende = mitte.AddMinutes(pause), Art = ZeitArt.Pause },
+                        Arbeit(mitte.AddMinutes(pause), bis));
+                }
+                if (fehler is not null) return;
+            }
+            else
+            {
+                // Sekunden behalten, wenn die Minute unverändert ist
+                if (Eintrag is not null && Minute(Eintrag.Beginn) == von) von = Eintrag.Beginn;
+                if (Eintrag?.Ende is { } alt && bis is { } neu && Minute(alt) == neu) bis = alt;
+                await Service.EintraegeSpeichernAsync(new Zeiteintrag
+                {
+                    Id = Eintrag?.Id ?? 0, Beginn = von, Ende = bis, Art = art, OrtId = art == ZeitArt.Arbeit ? ortId : null, Notiz = text,
+                });
+            }
+            await Fertig.InvokeAsync();
+        }
+        catch (InvalidOperationException ex) { fehler = ex.Message; }
+
+        Zeiteintrag Arbeit(DateTime s, DateTime? t) => new() { Beginn = s, Ende = t, OrtId = ortId, Notiz = text };
+    }
+
+    private static DateTime Minute(DateTime d) => d.AddTicks(-(d.Ticks % TimeSpan.TicksPerMinute));
+}

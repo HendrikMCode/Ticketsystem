@@ -1,0 +1,108 @@
+@page "/arbeitszeit/konto"
+@inherits ZeitSeite
+
+<PageTitle>Überstundenkonto – Arbeitszeit</PageTitle>
+
+@if (Stand is { } s)
+{
+    var konto = s.Konto();
+    <div class="list-head">
+        <div>
+            <h1 class="headline">Überstundenkonto</h1>
+            <p class="supporting">Stand: @konto.Bis.ToString("dd.MM.yyyy")</p>
+        </div>
+        <md-filled-button @onclick="() => Oeffnen(s, null)"><md-icon slot="icon">tune</md-icon>Korrektur eintragen</md-filled-button>
+    </div>
+
+    <section class="pane tonal">
+        <div class="uhr @Klasse(konto.Gesamt)">@Saldo(konto.Gesamt)</div>
+        <dl class="bilanz">
+            <dt>Startsaldo (seit @s.Optionen.Startdatum.ToString("dd.MM.yyyy"))</dt><dd>@Saldo(konto.Startsaldo)</dd>
+            <dt>Saldo aus Zeiten</dt><dd>@Saldo(konto.AusZeiten)</dd>
+            <dt>Korrekturen</dt><dd>@Saldo(konto.Korrekturen)</dd>
+            <dt><strong>Gesamtsaldo</strong></dt><dd><strong>@Saldo(konto.Gesamt)</strong></dd>
+        </dl>
+        <p class="meta">Korrekturen ändern nur das Gesamtsaldo. Tage, Wochen und Auswertung bleiben unberührt.</p>
+    </section>
+
+    <section class="pane tonal">
+        <h2 class="pane-title">Korrekturen</h2>
+        @if (s.Korrekturen.Count == 0) { <p class="meta">Noch keine Korrekturen.</p> }
+        @foreach (var k in s.Korrekturen)
+        {
+            var eintrag = k;
+            <div class="kachel-zeile" @key="eintrag.Id">
+                <span>@eintrag.Datum.ToString("dd.MM.yyyy")</span>
+                <strong class="@Klasse(TimeSpan.FromMinutes(eintrag.Minuten))">@Saldo(TimeSpan.FromMinutes(eintrag.Minuten))</strong>
+                <span class="kachel-text meta">@eintrag.Notiz</span>
+                @if (loeschen == eintrag.Id)
+                {
+                    <md-text-button @onclick="() => loeschen = 0">Abbrechen</md-text-button>
+                    <md-filled-button class="danger" @onclick="() => Loeschen(eintrag.Id)">Löschen</md-filled-button>
+                }
+                else
+                {
+                    <md-icon-button title="Bearbeiten" @onclick="() => Oeffnen(s, eintrag)"><md-icon>edit</md-icon></md-icon-button>
+                    <md-icon-button title="Löschen" @onclick="() => loeschen = eintrag.Id"><md-icon>delete</md-icon></md-icon-button>
+                }
+            </div>
+        }
+    </section>
+
+    if (dialog)
+    {
+        // Gesamtsaldo ohne die gerade bearbeitete Korrektur
+        var ohne = konto.Gesamt - TimeSpan.FromMinutes(s.Korrekturen.FirstOrDefault(k => k.Id == id)?.Minuten ?? 0);
+        var minuten = Format.Minuten(eingabe);
+        int? differenz = minuten is null ? null : neuerSaldo ? (int)Math.Round(minuten.Value - ohne.TotalMinutes) : minuten;
+
+        <ZeitDialog Titel="Korrektur eintragen" Fehler="@Fehler" Abbrechen="() => dialog = false" Speichern="() => Speichern(differenz)">
+            <label class="feld">Datum<input type="date" @bind="datum" /></label>
+            <div class="segmente">
+                <button type="button" class="segment @(neuerSaldo ? "an" : null)" @onclick="() => neuerSaldo = true">Neuer Saldo</button>
+                <button type="button" class="segment @(!neuerSaldo ? "an" : null)" @onclick="() => neuerSaldo = false">Differenz</button>
+            </div>
+            <label class="feld">@(neuerSaldo ? "Saldo laut Firmensystem" : "Betrag") (h:mm, z. B. -1:15)<input type="text" @bind="eingabe" @bind:event="oninput" /></label>
+            @if (differenz is { } d)
+            {
+                <dl class="bilanz">
+                    <dt>Differenz</dt><dd>@Saldo(TimeSpan.FromMinutes(d))</dd>
+                    <dt>Gesamtsaldo danach</dt><dd>@Saldo(ohne + TimeSpan.FromMinutes(d))</dd>
+                </dl>
+            }
+            <label class="feld">Notiz<input type="text" @bind="notiz" /></label>
+        </ZeitDialog>
+    }
+}
+
+@code {
+    private bool dialog, neuerSaldo = true;
+    private int id, loeschen;
+    private DateOnly datum;
+    private string eingabe = "";
+    private string? notiz;
+
+    private void Oeffnen(ZeitStand s, SaldoKorrektur? k)
+    {
+        Fehler = null;
+        id = k?.Id ?? 0;
+        datum = k?.Datum ?? s.Heute;
+        notiz = k?.Notiz;
+        neuerSaldo = k is null;
+        eingabe = k is null ? "" : (k.Minuten < 0 ? "-" : "") + $"{Math.Abs(k.Minuten) / 60}:{Math.Abs(k.Minuten) % 60:00}";
+        dialog = true;
+    }
+
+    private async Task Speichern(int? minuten)
+    {
+        if (minuten is not { } m) { Fehler = "Bitte einen Wert wie 12:30 oder -1:15 eingeben."; return; }
+        if (await Versuche(() => Service.KorrekturSpeichernAsync(new() { Id = id, Datum = datum, Minuten = m, Notiz = notiz, Angelegt = DateTime.Now })))
+            dialog = false;
+    }
+
+    private async Task Loeschen(int korrektur)
+    {
+        loeschen = 0;
+        await Service.KorrekturLoeschenAsync(korrektur);
+    }
+}

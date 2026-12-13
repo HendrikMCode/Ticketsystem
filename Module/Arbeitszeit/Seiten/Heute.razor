@@ -1,0 +1,93 @@
+@page "/arbeitszeit"
+@inherits ZeitSeite
+
+<PageTitle>Heute – Arbeitszeit</PageTitle>
+
+<div class="list-head">
+    <div>
+        <h1 class="headline">Heute</h1>
+        <p class="supporting">@DateTime.Today.ToString("dddd, d. MMMM yyyy")</p>
+    </div>
+</div>
+
+@if (Stand is { } s)
+{
+    var t = s.Tag(s.Heute);
+    var offen = s.Offen;
+
+    if (offen is not null && DateOnly.FromDateTime(offen.Beginn) < s.Heute)
+    {
+        <div class="banner error">
+            <md-icon>warning</md-icon>
+            <span>Der Eintrag vom @offen.Beginn.ToString("dd.MM. HH:mm") läuft noch.</span>
+            <md-text-button @onclick="() => nachtragen!.Oeffnen(offen)">Ende nachtragen</md-text-button>
+        </div>
+        <EintragListe @ref="nachtragen" Stand="s" Datum="DateOnly.FromDateTime(offen.Beginn)" />
+    }
+    foreach (var a in t.Abwesenheiten)
+    {
+        <div class="banner"><md-icon>@a.Art.Symbol</md-icon><span>Heute: @a.Art.Name@(a.Eintrag.Halbtage == 1 ? " (halber Tag)" : "")</span></div>
+    }
+    if (t.FreiName is not null)
+    {
+        <div class="banner"><md-icon>flag</md-icon><span>Heute: @t.FreiName@(t.FreiHalbtage == 1 ? " (halber Tag)" : "")</span></div>
+    }
+    foreach (var h in s.Hinweise(s.Heute))
+    {
+        <div class="banner"><md-icon>info</md-icon><span>@h</span></div>
+    }
+
+    <div class="z-grid">
+        <section class="pane tonal uhr-karte">
+            <div class="uhr">@($"{(int)t.Netto.TotalHours:00}:{t.Netto.Minutes:00}")<small>@t.Netto.Seconds.ToString("00")</small></div>
+            @if (offen is null)
+            {
+                <p class="meta">@(t.Eintraege.Count == 0 ? "Noch nicht gekommen." : "Tag beendet.")</p>
+            }
+            else
+            {
+                var o = s.OrtVon(offen.OrtId);
+                if (offen.Art == ZeitArt.Pause) { <OrtChip Text="Pause läuft" /> }
+                else { <OrtChip Farbe="@o.Farbe" Symbol="@o.Symbol" Text="@($"{o.Name} · läuft")" /> }
+                <p class="meta">Aktueller Block seit @offen.Beginn.ToString("HH:mm") Uhr@(t.Eintraege.Count > 0 ? $" · Tag begonnen um {t.Eintraege[0].Beginn:HH:mm} Uhr" : "")</p>
+            }
+            <Stempelknoepfe Stand="s" />
+        </section>
+
+        <section class="pane tonal">
+            <h2 class="pane-title">Tagesbilanz</h2>
+            <dl class="bilanz">
+                <dt>Netto / Soll</dt><dd>@Dauer(t.Netto) / @Dauer(t.Soll)</dd>
+            </dl>
+            <md-linear-progress value="@Fortschritt(t)"></md-linear-progress>
+            <dl class="bilanz">
+                <dt>Pausen</dt><dd>@Dauer(t.Pause)</dd>
+                <dt>Voraussichtlicher Feierabend</dt><dd>@Feierabend(t)</dd>
+                <dt>Wochensaldo bis gestern</dt><dd class="@Klasse(s.Saldo(s.Wochenanfang(s.Heute), s.Heute.AddDays(-1)))">@Saldo(s.Saldo(s.Wochenanfang(s.Heute), s.Heute.AddDays(-1)))</dd>
+                <dt><a class="pane-link" href="arbeitszeit/konto">Überstundenkonto</a></dt><dd class="@Klasse(s.Konto().Gesamt)">@Saldo(s.Konto().Gesamt)</dd>
+            </dl>
+        </section>
+    </div>
+
+    <section class="pane tonal">
+        <h2 class="pane-title">Einträge heute</h2>
+        <EintragListe Stand="s" Datum="s.Heute" />
+    </section>
+}
+
+@code {
+    private EintragListe? nachtragen;
+    protected override TimeSpan Takt => TimeSpan.FromSeconds(1);
+
+    private static string Fortschritt(Tag t) =>
+        (t.Soll > TimeSpan.Zero ? Math.Min(1, t.Ist / t.Soll) : 0).ToString("0.###", CultureInfo.InvariantCulture);
+
+    // Beginn + Soll + Pausen, sinngemäß: jetzt + was noch fehlt
+    private string Feierabend(Tag t)
+    {
+        if (t.Eintraege.Count == 0 || t.Soll == TimeSpan.Zero) return "–";
+        var fehlt = t.Soll - t.Ist;
+        if (fehlt <= TimeSpan.Zero) return "Soll erreicht";
+        return Stand!.Offen is null ? "–" : $"{DateTime.Now + fehlt:HH:mm} Uhr";
+    }
+}

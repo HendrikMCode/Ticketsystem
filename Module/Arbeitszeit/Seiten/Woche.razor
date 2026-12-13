@@ -1,0 +1,102 @@
+@page "/arbeitszeit/woche"
+@inherits ZeitSeite
+@inject NavigationManager Nav
+
+<PageTitle>Woche – Arbeitszeit</PageTitle>
+
+@if (Stand is { } s)
+{
+    var start = s.Wochenanfang(Datum is not null && DateOnly.TryParseExact(Datum, "yyyy-MM-dd", out var d) ? d : s.Heute);
+    var tage = s.Tage(start, start.AddDays(6));
+    var netto = Summe(tage.Select(t => t.Netto));
+    var soll = Summe(tage.Select(t => t.Soll));
+
+    <div class="list-head">
+        <div>
+            <h1 class="headline">Woche</h1>
+            <p class="supporting">KW @ISOWeek.GetWeekOfYear(start.ToDateTime(default)) · @start.ToString("dd.MM.") – @start.AddDays(6).ToString("dd.MM.yyyy")</p>
+        </div>
+        <div>
+            <md-icon-button title="Vorwoche" @onclick="() => Gehe(start.AddDays(-7))"><md-icon>chevron_left</md-icon></md-icon-button>
+            <md-text-button @onclick="() => Gehe(s.Heute)">Heute</md-text-button>
+            <md-icon-button title="Nächste Woche" @onclick="() => Gehe(start.AddDays(7))"><md-icon>chevron_right</md-icon></md-icon-button>
+        </div>
+    </div>
+
+    <div class="kennzahlen">
+        <div class="kennzahl"><strong>@Dauer(netto)</strong><span>von @Dauer(soll) Wochensoll</span></div>
+        <div class="kennzahl breit"><span>Quote der Woche</span><QuoteBalken Stand="s" Quote="s.Quote(start, start.AddDays(6))" /></div>
+        <div class="kennzahl">
+            <strong class="@Klasse(s.Saldo(start, start.AddDays(6)))">@Saldo(s.Saldo(start, start.AddDays(6)))</strong>
+            <span>Saldo abgeschlossener Tage</span>
+        </div>
+    </div>
+
+    <section class="pane tonal">
+        <h2 class="pane-title">Tage</h2>
+        <div class="legende">
+            @foreach (var o in s.AktiveOrte) { <OrtChip Farbe="@o.Farbe" Symbol="@o.Symbol" Text="@o.Name" /> }
+            <OrtChip />
+            @foreach (var a in s.Arten.Where(a => a.Aktiv)) { <OrtChip Farbe="@a.Farbe" Symbol="@a.Symbol" Text="@a.Name" /> }
+            <span class="meta">Zeitbalken 06–20 Uhr</span>
+        </div>
+        @foreach (var t in tage)
+        {
+            var tag = t;
+            var zukunft = tag.Datum > s.Heute;
+            var frei = tag.Soll == TimeSpan.Zero && tag.Eintraege.Count == 0;
+            <div class="tag-zeile @(tag.Datum == s.Heute ? "heute" : null) @(frei ? "frei" : null)" @key="tag.Datum">
+                <button type="button" class="tag-name" title="Einträge bearbeiten" @onclick="() => offen = offen == tag.Datum ? null : tag.Datum">
+                    <strong>@tag.Datum.ToString("ddd")</strong> @tag.Datum.ToString("dd.MM.")
+                </button>
+                <div class="zeitbalken">
+                    @foreach (var e in tag.Eintraege)
+                    {
+                        <span class="farbe-@(e.Art == ZeitArt.Arbeit ? s.OrtVon(e.OrtId).Farbe : "grau")" style="@Lage(e)"
+                              title="@($"{e.Beginn:HH:mm}–{e.Ende?.ToString("HH:mm") ?? "läuft"}")"></span>
+                    }
+                    <div class="baender">
+                        @foreach (var a in tag.Abwesenheiten)
+                        {
+                            <OrtChip Farbe="@a.Art.Farbe" Symbol="@a.Art.Symbol" Text="@($"{a.Art.Name} · {(a.Eintrag.Halbtage == 2 ? "ganzer Tag" : "halber Tag")}")" />
+                        }
+                        @if (tag.FreiName is not null) { <OrtChip Farbe="violett" Symbol="flag" Text="@tag.FreiName" /> }
+                    </div>
+                </div>
+                <div class="zahl">
+                    @(zukunft && tag.Netto == TimeSpan.Zero ? $"Soll {Dauer(tag.Soll)}" : Dauer(tag.Netto))
+                    @if (tag.Pause > TimeSpan.Zero) { <small>Pause @Dauer(tag.Pause)</small> }
+                </div>
+                <div class="zahl @(zukunft ? "meta" : Klasse(tag.Saldo))">
+                    @if (!zukunft && tag.Datum >= s.Optionen.Startdatum && !frei) { @Saldo(tag.Saldo) }
+                    else if (zukunft && tag.Abwesenheiten.Any(a => a.Art.Wirkung == AbwesenheitsWirkung.NurMarkierung)) { @Saldo(tag.Saldo) }
+                </div>
+            </div>
+            @foreach (var h in s.Hinweise(tag.Datum))
+            {
+                <div class="tag-hinweis"><md-icon>info</md-icon>@h</div>
+            }
+            @if (offen == tag.Datum)
+            {
+                <div class="tag-details"><EintragListe Stand="s" Datum="tag.Datum" /></div>
+            }
+        }
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "datum")] public string? Datum { get; set; }
+    private DateOnly? offen;
+
+    private void Gehe(DateOnly d) => Nav.NavigateTo($"arbeitszeit/woche?datum={d:yyyy-MM-dd}");
+    private static TimeSpan Summe(IEnumerable<TimeSpan> werte) => werte.Aggregate(TimeSpan.Zero, (a, b) => a + b);
+
+    private string Lage(Zeiteintrag e)
+    {
+        const double von = 6, bis = 20;
+        var tagesbeginn = e.Beginn.Date;
+        var a = Math.Clamp((e.Beginn - tagesbeginn).TotalHours, von, bis);
+        var b = Math.Clamp(((e.Ende ?? Stand!.Jetzt) - tagesbeginn).TotalHours, von, bis);
+        return FormattableString.Invariant($"left:{(a - von) / (bis - von) * 100:0.##}%;width:{Math.Max(0, b - a) / (bis - von) * 100:0.##}%");
+    }
+}

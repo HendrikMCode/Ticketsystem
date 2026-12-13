@@ -1,0 +1,22 @@
+@inherits ZeitSeite
+@inject NavigationManager Nav
+
+<section class="kachel">
+    <h2 class="kachel-titel"><md-icon>schedule</md-icon>Arbeitszeit</h2>
+    @if (Stand is { } s)
+    {
+        var t = s.Tag(s.Heute);
+        var woche = s.Tage(s.Wochenanfang(s.Heute), s.Heute).Aggregate(TimeSpan.Zero, (a, x) => a + x.Netto);
+        <div class="uhr">@Dauer(t.Netto)</div>
+        @if (s.Offen is { } offen)
+        {
+            var o = s.OrtVon(offen.OrtId);
+            if (offen.Art == ZeitArt.Pause) { <OrtChip Text="@($"Pause seit {offen.Beginn:HH:mm}")" /> }
+            else { <OrtChip Farbe="@o.Farbe" Symbol="@o.Symbol" Text="@($"{o.Name} · läuft seit {offen.Beginn:HH:mm}")" /> }
+        }
+        <md-linear-progress value="@((t.Soll > TimeSpan.Zero ? Math.Min(1, t.Ist / t.Soll) : 0).ToString("0.###", CultureInfo.InvariantCulture))"></md-linear-progress>
+        <p class="meta">Tagessoll @Dauer(t.Soll) · Woche @Dauer(woche)</p>
+        <Stempelknoepfe Stand="s" />
+        <div class="kachel-knoepfe"><md-text-button @onclick='() => Nav.NavigateTo("arbeitszeit")'>Zur Arbeitszeit</md-text-button></div>
+    }
+</section>
